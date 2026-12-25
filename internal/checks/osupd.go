@@ -162,17 +162,13 @@ func runAutoUpdates(h *host.Host) []check.Finding {
 }
 
 func runReboot(h *host.Host) []check.Finding {
-	if h.Exists("/var/run/reboot-required") || h.Exists("/run/reboot-required") {
-		f := updReboot.Base(check.Warn, check.Medium)
-		f.Summary = "updates are installed but only take effect after a reboot"
-		pk, _ := h.Lines("/run/reboot-required.pkgs")
-		if len(pk) > 0 {
-			f.Evidence = map[string]string{"packages": strings.Join(uniq(pk), " ")}
+	for _, flag := range []string{"/run/reboot-required", "/var/run/reboot-required"} {
+		st, err := h.Stat(flag)
+		if err != nil {
+			continue
 		}
-		f.Why = "Kernel and core library fixes only protect you after a reboot. Automatic updates install them but don't reboot by default."
-		f.Fix = &check.Fix{Commands: []string{"sudo reboot   # at a quiet time"},
-			Verify:  "test ! -f /run/reboot-required && echo ok",
-			Warning: `Or let unattended-upgrades do it: set Unattended-Upgrade::Automatic-Reboot "true" and a -Time.`}
+		pk, _ := h.Lines("/run/reboot-required.pkgs")
+		f := rebootFinding("updates are installed but only take effect after a reboot", st.ModTime(), uniq(pk), true)
 		return []check.Finding{f}
 	}
 	running, err := h.ReadFile("/proc/sys/kernel/osrelease")
@@ -211,23 +207,76 @@ func runReboot(h *host.Host) []check.Finding {
 			}
 		}
 		if newest != cur {
-			f := updReboot.Base(check.Warn, check.Medium)
-			f.Summary = "a newer kernel (" + newest + ") is installed but the server still runs " + cur
-			f.Evidence = map[string]string{"running_kernel": cur, "installed_kernel": newest}
-			f.Why = "Kernel fixes only protect you after a reboot."
-			f.Fix = &check.Fix{Commands: []string{"sudo reboot   # at a quiet time"}, Verify: "uname -r"}
+			f := rebootFinding("a newer kernel ("+newest+") is installed but the server still runs "+cur,
+				kernelTime(h, newest), nil, false)
+			f.Evidence["running_kernel"], f.Evidence["installed_kernel"] = cur, newest
 			return []check.Finding{f}
 		}
 	}
 	if !found {
-		f := updReboot.Base(check.Warn, check.Medium)
-		f.Summary = "the running kernel is no longer installed: a newer one is waiting for a reboot"
-		f.Evidence = map[string]string{"running_kernel": cur}
-		f.Why = "Kernel fixes only protect you after a reboot."
-		f.Fix = &check.Fix{Commands: []string{"sudo reboot   # at a quiet time"}, Verify: "uname -r"}
+		var since time.Time
+		for n := range kernels {
+			if t := kernelTime(h, n); t.After(since) {
+				since = t
+			}
+		}
+		f := rebootFinding("the running kernel is no longer installed: a newer one is waiting for a reboot", since, nil, false)
+		f.Evidence["running_kernel"] = cur
 		return []check.Finding{f}
 	}
 	return []check.Finding{updReboot.Ok("no reboot pending")}
+}
+
+// rebootWait is how long a pending reboot can wait before it is worth more than a note. Patch day
+// always leaves one; a week is enough to pick a quiet moment.
+const rebootWait = 7 * 24 * time.Hour
+
+// rebootFinding is the one wording for every "reboot pending" case. It is careful on purpose: a reboot is
+// never the first thing to try on a sick server, but a patched kernel or library on disk protects nothing
+// until the old one stops running. Low while it is fresh, Medium once it has waited more than a week.
+func rebootFinding(summary string, since time.Time, pkgs []string, debian bool) check.Finding {
+	f := updReboot.Base(check.Warn, check.Low)
+	f.Summary = summary
+	f.Evidence = map[string]string{}
+	if len(pkgs) > 0 {
+		f.Evidence["packages"] = strings.Join(pkgs, " ")
+	}
+	if !since.IsZero() {
+		days := int(Now().Sub(since).Hours() / 24)
+		f.Evidence["waiting_since"] = since.Format("2006-01-02")
+		if Now().Sub(since) > rebootWait {
+			f.Severity = check.Medium
+			f.Summary += fmt.Sprintf(" (waiting %d days)", days)
+		}
+	}
+	f.Why = "This is not a 'turn it off and on again' reboot. The updates are on disk, but the old kernel or library " +
+		"is still the one running, so its security fixes don't protect you yet. Pick the moment yourself: " +
+		"a planned reboot at a quiet time beats a surprise one."
+	look := []string{"cat /run/reboot-required.pkgs   # what is waiting for the reboot",
+		"# services that only need a restart, no reboot: sudo needrestart -r l (if installed)"}
+	if !debian {
+		look = []string{"sudo dnf needs-restarting -r   # what is waiting for the reboot"}
+	}
+	f.Fix = &check.Fix{
+		// The reboot itself is a note, never a runnable step: argza's fix menu must not restart the server.
+		Commands: append(look, "# when you're ready, at a quiet time: sudo systemctl reboot"),
+		Verify:   "uname -r   # the new kernel, and: systemctl --failed",
+		Warning: "Make sure your important services are enabled (systemctl is-enabled <name>) so " +
+			"they come back, and that you have a second way in (your cloud console) if SSH doesn't. Behind a load " +
+			"balancer, take the server out first. Can't reboot often? Ubuntu Livepatch or kpatch patch the " +
+			"kernel live, and needrestart restarts only what uses old libraries.",
+	}
+	return f
+}
+
+// kernelTime is when a kernel image was installed, or zero if it can't be seen.
+func kernelTime(h *host.Host, release string) time.Time {
+	for _, p := range []string{"/boot/vmlinuz-" + release, "/lib/modules/" + release + "/vmlinuz"} {
+		if st, err := h.Stat(p); err == nil {
+			return st.ModTime()
+		}
+	}
+	return time.Time{}
 }
 
 // dnfApplies reports whether dnf-automatic installs updates (apply_updates = yes) instead of only downloading.

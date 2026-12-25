@@ -20,6 +20,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # never ship a blank "what it watches" list again (it once went out empty)
+          n=$(grep -c '^\["[A-Z]*-[0-9]' site/index.html || true)
+          [ "$n" -ge 20 ] || { echo "::error::site/index.html lists only $n checks: run site/gen-checks.sh"; exit 1; }
           mkdir -p out && cp -R site/index.html site/server.js site/brand out/
           if gh release download --repo "$GITHUB_REPOSITORY" --pattern argza-repos.tar.gz --dir /tmp 2>/dev/null; then
             tar -xzf /tmp/argza-repos.tar.gz -C out   # /install, /argza.asc, /apt, /rpm
@@ -28,6 +31,8 @@ jobs:
           fi
           # the installer must be served as text, never cached for long (a new release pins a new key hash)
           printf '/install\n  Content-Type: text/plain; charset=utf-8\n  Cache-Control: max-age=300\n/argza.asc\n  Content-Type: text/plain; charset=utf-8\n' > out/_headers
+          # the page loads nothing from anywhere else; say so to the browser too
+          printf '/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()\n  Content-Security-Policy: default-src '"'"'self'"'"'; script-src '"'"'self'"'"' '"'"'unsafe-inline'"'"'; style-src '"'"'self'"'"' '"'"'unsafe-inline'"'"'; img-src '"'"'self'"'"' data:; font-src '"'"'self'"'"'; connect-src '"'"'self'"'"'; frame-ancestors '"'"'none'"'"'; base-uri '"'"'none'"'"'; form-action '"'"'none'"'"'\n' >> out/_headers
           find out -maxdepth 2 | head -40
       - name: deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
