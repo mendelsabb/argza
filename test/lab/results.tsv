@@ -1,0 +1,243 @@
+name	family	kind	tier	score	flags	first_latency_s	missed	late	noise	spam	fix	fix_label	fix_cmd	dirty_after_cleanup	config_changed_journal_lines	seconds	note
+A-app-bind-all-on-5432	A	promise	fast	PASS		-0.83					OK	First look	sudo ss -tlnp 'sport = :5432'		2	61.2	a deploy moves the app to 0.0.0.0:5432 (a database port); the restart itself must not alert
+A-app-bind-all-on-8080	A	promise	fast	PASS											2	53.7	app on 0.0.0.0:8080 (a web port): nothing to say
+A-app-cpu-spin-one-core	A	promise	fast	PASS											0	92.6	Python threads share one core (GIL): one of 4 cores busy is not 'choking'
+A-app-crashloop-restartalways-mustrun	A	promise	fast	NOISE	NOISE	0.74				7 messages for * (max 3)	OK	First look	sudo journalctl -u app.service -n 80 --no-pager		2	148.5	bad config deployed, Restart=always RestartSec=200ms StartLimitIntervalSec=0: loops forever
+A-app-crashloop-restartalways-optional	A	promise	fast	NOISE	NOISE	0.61				8 messages for * (max 3)	OK	First look	sudo journalctl -u app.service -n 80 --no-pager		2	150.0	bad config deployed, Restart=always RestartSec=200ms StartLimitIntervalSec=0: loops forever
+A-app-crashloop-restartno-mustrun	A	promise	fast	PASS		-0.24					OK	First look	sudo systemctl status app.service --no-pager		2	65.8	bad config deployed (exit 1 at start); Restart=no hits the start limit and fails
+A-app-crashloop-restartno-optional	A	promise	fast	PASS		-0.24					OK	First look	sudo systemctl status app.service --no-pager		2	70.7	bad config deployed (exit 1 at start); Restart=no hits the start limit and fails
+A-app-crashloop-restartonfail-mustrun	A	promise	fast	BADFIX	BADFIX	5.07					BADFIX	First look	sudo systemctl status app.service --no-pager		2	65.7	bad config deployed (exit 1 at start); Restart=onfail hits the start limit and fails
+A-app-crashloop-restartonfail-optional	A	promise	fast	BADFIX	BADFIX	5.31					BADFIX	First look	sudo systemctl status app.service --no-pager		2	76.2	bad config deployed (exit 1 at start); Restart=onfail hits the start limit and fails
+A-app-deleted-log-held-open	A	promise	full	MISSED	MISSED		new DISK-0004 within fullscan				SKIP				4	103.8	logrotate-style delete without a restart: 400 MB still held by app.service (owned by appuser)
+A-app-deploy-new-env	A	promise	fast	PASS											2	53.8	a deploy: new env, daemon-reload, restart
+A-app-exit1-restartalways-mustrun	A	want	fast	MISSED	MISSED		new SVC-0003|SVC-0001 subject=^app.service$ within 30								2	75.7	one crash, restarted by systemd after 1 s
+A-app-exit1-restartalways-optional	A	want	fast	MISSED	MISSED		new SVC-0003|SVC-0001 subject=^app.service$ within 30								2	75.7	one crash, restarted by systemd after 1 s
+A-app-exit1-restartno-mustrun	A	promise	fast	PASS		1.67					OK	First look	sudo systemctl status app.service --no-pager		2	72.7	
+A-app-exit1-restartno-optional	A	promise	fast	PASS		0.97					OK	First look	sudo systemctl status app.service --no-pager		2	71.8	
+A-app-exit1-restartonfail-mustrun	A	want	fast	MISSED	MISSED		new SVC-0003|SVC-0001 subject=^app.service$ within 30								2	76.0	one crash, restarted by systemd after 1 s
+A-app-exit1-restartonfail-optional	A	want	fast	MISSED	MISSED		new SVC-0003|SVC-0001 subject=^app.service$ within 30								2	75.9	one crash, restarted by systemd after 1 s
+A-app-kill9-restartalways-mustrun	A	want	fast	MISSED	MISSED		new SVC-0003|SVC-0001 subject=^app.service$ within 30								2	75.9	one crash, restarted by systemd after 1 s
+A-app-kill9-restartalways-optional	A	want	fast	MISSED	MISSED		new SVC-0003|SVC-0001 subject=^app.service$ within 30								2	76.0	one crash, restarted by systemd after 1 s
+A-app-kill9-restartno-mustrun	A	promise	fast	PASS		1.13					OK	First look	sudo systemctl status app.service --no-pager		2	71.9	
+A-app-kill9-restartno-optional	A	promise	fast	PASS		1.32					OK	First look	sudo systemctl status app.service --no-pager		2	72.4	
+A-app-kill9-restartonfail-mustrun	A	want	fast	MISSED	MISSED		new SVC-0003|SVC-0001 subject=^app.service$ within 30								2	76.0	one crash, restarted by systemd after 1 s
+A-app-kill9-restartonfail-optional	A	want	fast	MISSED	MISSED		new SVC-0003|SVC-0001 subject=^app.service$ within 30								2	75.9	one crash, restarted by systemd after 1 s
+A-app-log-fills-disk	A	promise	fast	NOISE	NOISE	-0.02			worse DISK-0003 / [critical]		OK	First look	sudo du -xh --max-depth=2 / 2>/dev/null | sort -h | tail -20	DISK-0003|/	3	96.9	disk at 79%, then the app writes 700 MB of real log lines
+A-app-oom-restartalways-mustrun	A	promise	fast	PASS		0.96					OK	First look	sudo journalctl -k --since -7d | grep -Ei 'out of memory|killed process'		2	69.9	app.service with MemoryMax=80M leaks 20 MB every 50 ms
+A-app-oom-restartalways-optional	A	promise	fast	PASS		1.02					OK	First look	sudo journalctl -k --since -7d | grep -Ei 'out of memory|killed process'		2	69.8	app.service with MemoryMax=80M leaks 20 MB every 50 ms
+A-app-oom-restartno-mustrun	A	promise	fast	PASS		1.32					OK	First look	sudo journalctl -k --since -7d | grep -Ei 'out of memory|killed process'		2	77.4	app.service with MemoryMax=80M leaks 20 MB every 50 ms
+A-app-oom-restartno-optional	A	promise	fast	PASS		1.69					OK	First look	sudo journalctl -k --since -7d | grep -Ei 'out of memory|killed process'		2	72.4	app.service with MemoryMax=80M leaks 20 MB every 50 ms
+A-app-oom-restartonfail-mustrun	A	promise	fast	PASS		1.36					OK	First look	sudo journalctl -k --since -7d | grep -Ei 'out of memory|killed process'		2	70.5	app.service with MemoryMax=80M leaks 20 MB every 50 ms
+A-app-oom-restartonfail-optional	A	promise	fast	PASS		0.88					OK	First look	sudo journalctl -k --since -7d | grep -Ei 'out of memory|killed process'		2	74.9	app.service with MemoryMax=80M leaks 20 MB every 50 ms
+A-app-restart-routine	A	promise	fast	PASS										DISK-0003|/	3	84.0	three routine restarts of a must-run service
+A-app-stop-restartalways-mustrun	A	promise	fast	PASS		2.04					OK	First look	sudo systemctl status app.service --no-pager		2	72.9	
+A-app-stop-restartalways-optional	A	promise	fast	PASS											2	63.9	the owner stopped a service nobody said must run: silence is right
+A-app-stop-restartno-mustrun	A	promise	fast	PASS		1.23					OK	First look	sudo systemctl status app.service --no-pager		2	72.4	
+A-app-stop-restartno-optional	A	promise	fast	PASS											2	63.8	the owner stopped a service nobody said must run: silence is right
+A-app-stop-restartonfail-mustrun	A	promise	fast	PASS		1.0					OK	First look	sudo systemctl status app.service --no-pager		2	76.9	
+A-app-stop-restartonfail-optional	A	promise	fast	PASS											2	63.8	the owner stopped a service nobody said must run: silence is right
+B-nohup-app-dies	B	want	fast	MISSED	MISSED		new * within 30								4	75.3	the only copy of the app, started by hand, is killed
+B-nohup-app-from-tmp	B	promise	fast	PASS		13.11									4	75.8	an interpreter copied to /tmp and run from there
+B-nohup-app-login-session	B	promise	full	MISSED	MISSED		new SVC-0002 within fullscan | OFF: resolved SVC-0002 within 20								4	106.1	started over SSH with nohup: lives in a login session scope
+B-nohup-app-risky-port	B	promise	fast	PASS		7.18					OK	First look	sudo ss -tlnp 'sport = :6379'		4	67.2	
+C-apt-inside-container	C	promise	fast	PASS											0	329.7	apt-get install inside a running container
+C-container-exits-nonzero	C	want	fast	MISSED	MISSED		new * within 30								0	64.7	a container (restart: no) dies with exit code 1
+C-container-log-growth-prediction	C	promise	fast	SLOW	SLOW	295.89					OK	First look	sudo find / -xdev -type f -mmin -10 -size +10M -printf '%s %p\n' 2>/dev/null | sort -rn | head		0	412.0	a chatty container writes ~60 MB/min of json-file logs for minutes (prediction needs 5 min of history)
+C-container-oom-killed	C	promise	fast	PASS		1.83					OK	First look	sudo journalctl -k --since -7d | grep -Ei 'out of memory|killed process'	DISK-0003|/	3	93.8	mem_limit 64m container is OOM-killed
+C-container-restart-always-loop	C	want	fast	MISSED	MISSED		new * within 60								0	94.7	restart: always crash loop
+C-docker-api-tcp-all	C	promise	fast	NOISE	NOISE	-0.34			new SVC-0001 docker.service [critical] | resolved SVC-0001 docker.service [critical] | new SVC-0001 docker.service [critical] | resolved SVC-0001 docker.service [critical]						1	95.5	dockerd -H tcp://0.0.0.0:2375 via a systemd drop-in (docker restarts: that restart must not alert)
+C-docker-api-tcp-loopback	C	promise	fast	NOISE	NOISE				new SVC-0001 docker.service [critical] | resolved SVC-0001 docker.service [critical] | new SVC-0001 docker.service [critical] | resolved SVC-0001 docker.service [critical]						0	78.2	
+C-docker-build-with-apt	C	promise	fast	PASS											0	399.4	docker build that runs apt-get: disk burst, apt visible in /proc from the host
+C-docker-expose-only-5432	C	promise	fast	PASS											0	982.4	container port not published: reachable only from Docker networks
+C-docker-expose-only-6379	C	promise	fast	PASS											0	966.5	container port not published: reachable only from Docker networks
+C-docker-hostnet-redis	C	promise	fast	PASS		0.13									0	56.4	redis:7 with --network host
+C-docker-log-limits-fixed	C	promise	fast	NOISE	NOISE	-8.98			new SVC-0001 docker.service [critical] | resolved SVC-0001 docker.service [critical] | new SVC-0001 docker.service [critical] | resolved SVC-0001 docker.service [critical]						3	76.8	the owner follows DOCK-0001's advice; then undoes it
+C-docker-publish-11211-all	C	promise	fast	PASS		0.96					OK	First look	sudo ss -tlnp 'sport = :11211'		0	41.6	docker run -p 0.0.0.0:11211:11211 python:3.12-slim
+C-docker-publish-11211-loopback	C	promise	fast	PASS											0	52.6	docker run -p 127.0.0.1:11211:11211 python:3.12-slim
+C-docker-publish-11211-private	C	promise	fast	PASS		0.7									0	37.0	docker run -p 10.77.0.5:11211:11211 python:3.12-slim
+C-docker-publish-27017-all	C	promise	fast	PASS		1.66					OK	First look	sudo ss -tlnp 'sport = :27017'		0	42.1	docker run -p 0.0.0.0:27017:27017 python:3.12-slim
+C-docker-publish-27017-loopback	C	promise	fast	PASS											0	52.7	docker run -p 127.0.0.1:27017:27017 python:3.12-slim
+C-docker-publish-27017-private	C	promise	fast	PASS		0.85									0	37.0	docker run -p 10.77.0.5:27017:27017 python:3.12-slim
+C-docker-publish-5432-all	C	promise	fast	PASS		1.85					OK	First look	sudo ss -tlnp 'sport = :5432'		0	42.1	docker run -p 0.0.0.0:5432:5432 postgres:16
+C-docker-publish-5432-loopback	C	promise	fast	PASS											0	52.7	docker run -p 127.0.0.1:5432:5432 postgres:16
+C-docker-publish-5432-private	C	promise	fast	PASS		1.06									0	37.5	docker run -p 10.77.0.5:5432:5432 postgres:16
+C-docker-publish-6379-all	C	promise	fast	PASS		1.46					OK	First look	sudo ss -tlnp 'sport = :6379'		0	42.1	docker run -p 0.0.0.0:6379:6379 redis:7
+C-docker-publish-6379-loopback	C	promise	fast	PASS											0	52.7	docker run -p 127.0.0.1:6379:6379 redis:7
+C-docker-publish-6379-private	C	promise	fast	PASS		0.75									0	37.0	docker run -p 10.77.0.5:6379:6379 redis:7
+C-docker-publish-9200-all	C	promise	fast	PASS		1.72					OK	First look	sudo ss -tlnp 'sport = :9200'		0	42.0	docker run -p 0.0.0.0:9200:9200 python:3.12-slim
+C-docker-publish-9200-loopback	C	promise	fast	PASS											0	52.7	docker run -p 127.0.0.1:9200:9200 python:3.12-slim
+C-docker-publish-9200-private	C	promise	fast	PASS		0.92									0	37.6	docker run -p 10.77.0.5:9200:9200 python:3.12-slim
+C-docker-pull-big-image	C	promise	fast	NOISE	NOISE				new DISK-0003 / [high]					DISK-0003|/	3	107.0	~1 GB image pulled
+D-stack-api-loops-db-down	D	want	fast	MISSED	MISSED,NOISE		new * within 60		resolved DISK-0003 /boot [critical]						0	105.9	api needs the db at start: it exits 2 and restart: unless-stopped loops it
+D-stack-db-port-published	D	promise	fast	PASS		0.65					OK	First look	sudo ss -tlnp 'sport = :5432'		0	67.1	someone adds ports: 5432:5432 to debug from a laptop
+D-stack-db-stopped	D	want	fast	MISSED	MISSED		new * within 30								0	64.7	Postgres container stopped
+D-stack-deploy-build	D	promise	fast	PASS											0	103.2	routine deploy: rebuild api image, recreate api and worker
+D-stack-down-up	D	promise	fast	PASS											0	103.2	
+D-stack-pull-noop	D	promise	fast	PASS											0	64.2	
+D-stack-redis-port-loopback	D	promise	fast	PASS											0	63.7	
+D-stack-redis-stopped	D	want	fast	MISSED	MISSED		new * within 30								0	65.0	
+D-stack-volume-fills-disk	D	promise	fast	NOISE	NOISE	1.93			new DISK-0003 / [high]		OK	First look	sudo du -xh --max-depth=2 / 2>/dev/null | sort -h | tail -20	DISK-0003|/	3	83.8	the Postgres volume grows until / is 83% full
+D-stack-worker-crashloop	D	want	fast	MISSED	MISSED		new * within 60								0	113.2	
+E-apt-install-nginx	E	promise	fast	PASS											11	95.6	
+E-apt-install-redis-server	E	promise	fast	NOISE	NOISE				new USR-0003 redis [low]						25	95.2	Ubuntu's redis-server listens on 127.0.0.1 by default
+E-apt-install-rpcbind	E	promise	fast	NOISE	NOISE	-0.78			new USR-0003 _rpc [low]		OK	Fix	sudo systemctl disable --now rpcbind.socket rpcbind.service		16	77.6	
+E-disable-cron	E	promise	fast	PASS											2	53.0	cron is not in the must-run list
+E-docker-group-add	E	promise	fast	PASS		2.2									6	56.9	
+E-mustrun-docker-stopped	E	promise	fast	PASS		-9.17					OK	First look	sudo systemctl status docker.service --no-pager		0	71.5	
+E-playbook-webserver	E	promise	fast	PASS		-2.59									29	60.6	one 'playbook' run: deploy user in docker group, nginx on 8088, a cron job, 20 config files
+E-resolv-broken-symlink	E	promise	fast	PASS		2.2					OK	First look	ls -l /etc/resolv.conf		2	56.8	
+E-resolv-no-nameserver	E	promise	fast	PASS		1.95									4	56.3	
+E-resolv-static-valid	E	promise	fast	PASS											4	52.3	
+E-ssh-passwords-on-but-overridden	E	promise	fast	PASS											3	52.4	sshd uses the first value: 60-cloudimg-settings.conf already says no, so passwords stay off (check: sshd -T)
+E-ssh-passwords-on	E	promise	fast	PASS		1.94					OK	Fix	printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' | sudo tee /etc/ssh/sshd_config.d/00-hardening.conf		6	53.5	a drop-in that sorts before 60-cloudimg-settings.conf (first value wins)
+E-ssh-root-and-passwords	E	promise	fast	PASS		2.35									3	57.1	
+E-ssh-root-login-yes	E	promise	fast	PASS		2.08									3	56.0	root login allowed (passwords are still off for everyone)
+E-sudoers-nopasswd	E	promise	fast	MISSED	MISSED		new USR-0002 within 15								0	49.3	
+E-uid0-account	E	promise	fast	PASS		2.04									2	56.3	
+E-unattended-upgrades-off	E	promise	fast	PASS		2.03									3	56.3	
+E-unattended-upgrades-removed	E	promise	full	PASS		43.42									0	677.1	
+E-useradd-five-at-once	E	promise	fast	PASS		0.68									60	53.5	
+E-useradd-one	E	promise	fast	PASS		1.18									12	53.5	
+E-useradd-system-account	E	promise	fast	NOISE	NOISE				new USR-0003 gwlsvc [low]						12	52.4	a package-style system account (no shell)
+E-write-50-cron-files	E	promise	fast	PASS											150	62.4	
+E-write-50-files-unwatched-etc	E	promise	fast	PASS											0	52.5	
+E-write-50-unit-files	E	promise	fast	PASS											121	62.9	
+F-cron-crond-benign-backup	F	promise	fast	PASS											3	52.4	
+F-cron-crond-curl-sh	F	promise	fast	PASS		2.12									3	56.5	
+F-cron-crond-tmp-chmod	F	promise	fast	MISSED	MISSED		new IOC-0002 sev=high within 15 | OFF: resolved IOC-0002 within 15								3	46.3	
+F-cron-crond-wget-bash	F	promise	fast	PASS		1.92									3	57.0	
+F-cron-etc-crontab	F	promise	fast	PASS		2.04									2	56.5	
+F-cron-user-crontab	F	promise	full	MISSED	MISSED		new IOC-0002 sev=high within fullscan | OFF: resolved IOC-0002 within fullscan								0	683.9	user crontabs live in root-only /var/spool/cron/crontabs
+F-crontab-world-writable	F	promise	fast	PASS		1.81									2	57.0	
+F-ld-so-preload	F	promise	fast	PASS		2.11									3	56.5	
+F-login-alerts-all	F	promise	fast	PASS		-2.67									0	75.3	login_alerts = all: every login
+F-login-new-address-local	F	promise	fast	PASS		-3.61									0	67.0	interactive SSH (a tty) from 127.0.0.1, first time
+F-login-new-private-address	F	promise	fast	PASS		-2.55									0	67.0	
+F-login-new-public-address	F	promise	fast	PASS		-3.48									0	66.9	
+F-login-noninteractive-new-address	F	want	fast	MISSED	MISSED		new AUTH-0001 subject=10.77.0.6 within 15								0	64.0	ssh host command (no tty), the way Ansible and scripts log in
+F-login-same-address-again	F	promise	fast	PASS											0	75.2	
+F-port-111-all	F	promise	fast	BADFIX	BADFIX	0.63					BADFIX	Fix	sudo systemctl disable --now rpcbind.socket rpcbind.service		0	73.2	a plain TCP listener (python http.server as a systemd unit) on 0.0.0.0:111
+F-port-111-loopback	F	promise	fast	PASS											0	52.6	a plain TCP listener (python http.server as a systemd unit) on 127.0.0.1:111
+F-port-111-private	F	promise	fast	PASS		0.85									0	33.4	a plain TCP listener (python http.server as a systemd unit) on 10.77.0.5:111
+F-port-111-public	F	promise	fast	PASS		1.42									0	34.0	a plain TCP listener (python http.server as a systemd unit) on 203.0.113.5:111
+F-port-11211-all	F	promise	fast	PASS		1.45					OK	First look	sudo ss -tlnp 'sport = :11211'		0	38.0	a plain TCP listener (python http.server as a systemd unit) on 0.0.0.0:11211
+F-port-11211-loopback	F	promise	fast	PASS											0	52.6	a plain TCP listener (python http.server as a systemd unit) on 127.0.0.1:11211
+F-port-11211-private	F	promise	fast	PASS		0.84									0	33.4	a plain TCP listener (python http.server as a systemd unit) on 10.77.0.5:11211
+F-port-11211-public	F	promise	fast	PASS		1.4									0	33.9	a plain TCP listener (python http.server as a systemd unit) on 203.0.113.5:11211
+F-port-15672-all	F	promise	fast	PASS		1.54					OK	First look	sudo ss -tlnp 'sport = :15672'		0	38.0	a plain TCP listener (python http.server as a systemd unit) on 0.0.0.0:15672
+F-port-15672-loopback	F	promise	fast	PASS											0	52.6	a plain TCP listener (python http.server as a systemd unit) on 127.0.0.1:15672
+F-port-15672-private	F	promise	fast	PASS		0.85									0	33.5	a plain TCP listener (python http.server as a systemd unit) on 10.77.0.5:15672
+F-port-15672-public	F	promise	fast	PASS		1.39									0	33.9	a plain TCP listener (python http.server as a systemd unit) on 203.0.113.5:15672
+F-port-2379-all	F	promise	fast	PASS		1.45					OK	First look	sudo ss -tlnp 'sport = :2379'		0	38.0	a plain TCP listener (python http.server as a systemd unit) on 0.0.0.0:2379
+F-port-2379-loopback	F	promise	fast	PASS											0	52.6	a plain TCP listener (python http.server as a systemd unit) on 127.0.0.1:2379
+F-port-2379-private	F	promise	fast	PASS		0.83									0	33.5	a plain TCP listener (python http.server as a systemd unit) on 10.77.0.5:2379
+F-port-2379-public	F	promise	fast	PASS		1.36									0	33.9	a plain TCP listener (python http.server as a systemd unit) on 203.0.113.5:2379
+F-port-27017-all	F	promise	fast	PASS		1.5					OK	First look	sudo ss -tlnp 'sport = :27017'		0	37.9	a plain TCP listener (python http.server as a systemd unit) on 0.0.0.0:27017
+F-port-27017-loopback	F	promise	fast	PASS											0	52.6	a plain TCP listener (python http.server as a systemd unit) on 127.0.0.1:27017
+F-port-27017-private	F	promise	fast	PASS		0.83									0	33.5	a plain TCP listener (python http.server as a systemd unit) on 10.77.0.5:27017
+F-port-27017-public	F	promise	fast	PASS		1.35									0	33.9	a plain TCP listener (python http.server as a systemd unit) on 203.0.113.5:27017
+F-port-3306-all	F	promise	fast	PASS		1.41					OK	First look	sudo ss -tlnp 'sport = :3306'		0	37.9	a plain TCP listener (python http.server as a systemd unit) on 0.0.0.0:3306
+F-port-3306-loopback	F	promise	fast	PASS											0	52.6	a plain TCP listener (python http.server as a systemd unit) on 127.0.0.1:3306
+F-port-3306-private	F	promise	fast	PASS		0.82									0	33.5	a plain TCP listener (python http.server as a systemd unit) on 10.77.0.5:3306
+F-port-3306-public	F	promise	fast	PASS		1.33									0	33.9	a plain TCP listener (python http.server as a systemd unit) on 203.0.113.5:3306
+F-port-5432-all	F	promise	fast	PASS		1.4					OK	First look	sudo ss -tlnp 'sport = :5432'		0	38.0	a plain TCP listener (python http.server as a systemd unit) on 0.0.0.0:5432
+F-port-5432-loopback	F	promise	fast	PASS											0	52.5	a plain TCP listener (python http.server as a systemd unit) on 127.0.0.1:5432
+F-port-5432-private	F	promise	fast	PASS		0.94									0	33.4	a plain TCP listener (python http.server as a systemd unit) on 10.77.0.5:5432
+F-port-5432-public	F	promise	fast	PASS		1.49									0	33.9	a plain TCP listener (python http.server as a systemd unit) on 203.0.113.5:5432
+F-port-5432-v6all	F	promise	fast	PASS		1.57									0	33.9	
+F-port-5672-all	F	promise	fast	PASS		1.65					OK	First look	sudo ss -tlnp 'sport = :5672'		0	44.0	a plain TCP listener (python http.server as a systemd unit) on 0.0.0.0:5672
+F-port-5672-loopback	F	promise	fast	PASS											0	52.7	a plain TCP listener (python http.server as a systemd unit) on 127.0.0.1:5672
+F-port-5672-private	F	promise	fast	PASS		0.99									0	33.4	a plain TCP listener (python http.server as a systemd unit) on 10.77.0.5:5672
+F-port-5672-public	F	promise	fast	PASS		1.57									0	33.9	a plain TCP listener (python http.server as a systemd unit) on 203.0.113.5:5672
+F-port-5984-all	F	promise	fast	PASS		1.63					OK	First look	sudo ss -tlnp 'sport = :5984'		0	37.9	a plain TCP listener (python http.server as a systemd unit) on 0.0.0.0:5984
+F-port-5984-loopback	F	promise	fast	PASS											0	52.6	a plain TCP listener (python http.server as a systemd unit) on 127.0.0.1:5984
+F-port-5984-private	F	promise	fast	PASS		0.94									0	33.4	a plain TCP listener (python http.server as a systemd unit) on 10.77.0.5:5984
+F-port-5984-public	F	promise	fast	PASS		1.65									0	33.9	a plain TCP listener (python http.server as a systemd unit) on 203.0.113.5:5984
+F-port-6379-all	F	promise	fast	PASS		1.72					OK	First look	sudo ss -tlnp 'sport = :6379'		0	38.0	a plain TCP listener (python http.server as a systemd unit) on 0.0.0.0:6379
+F-port-6379-loopback	F	promise	fast	PASS											0	52.6	a plain TCP listener (python http.server as a systemd unit) on 127.0.0.1:6379
+F-port-6379-private	F	promise	fast	PASS		1.13									0	33.4	a plain TCP listener (python http.server as a systemd unit) on 10.77.0.5:6379
+F-port-6379-public	F	promise	fast	PASS		1.69									0	33.9	a plain TCP listener (python http.server as a systemd unit) on 203.0.113.5:6379
+F-port-6379-v6all	F	promise	fast	PASS		1.79									0	34.5	
+F-port-6379-v6loopback	F	promise	fast	PASS											0	52.6	
+F-port-7474-all	F	promise	fast	PASS		0.73					OK	First look	sudo ss -tlnp 'sport = :7474'		0	37.4	a plain TCP listener (python http.server as a systemd unit) on 0.0.0.0:7474
+F-port-7474-loopback	F	promise	fast	PASS											0	52.7	a plain TCP listener (python http.server as a systemd unit) on 127.0.0.1:7474
+F-port-7474-private	F	promise	fast	PASS		0.59									0	32.9	a plain TCP listener (python http.server as a systemd unit) on 10.77.0.5:7474
+F-port-7474-public	F	promise	fast	PASS		1.68									0	33.9	a plain TCP listener (python http.server as a systemd unit) on 203.0.113.5:7474
+F-port-8086-all	F	promise	fast	PASS		1.75					OK	First look	sudo ss -tlnp 'sport = :8086'		0	44.0	a plain TCP listener (python http.server as a systemd unit) on 0.0.0.0:8086
+F-port-8086-loopback	F	promise	fast	PASS											0	52.6	a plain TCP listener (python http.server as a systemd unit) on 127.0.0.1:8086
+F-port-8086-private	F	promise	fast	PASS		1.06									0	33.4	a plain TCP listener (python http.server as a systemd unit) on 10.77.0.5:8086
+F-port-8086-public	F	promise	fast	PASS		1.68									0	33.9	a plain TCP listener (python http.server as a systemd unit) on 203.0.113.5:8086
+F-port-9042-all	F	promise	fast	PASS		1.72					OK	First look	sudo ss -tlnp 'sport = :9042'		0	44.0	a plain TCP listener (python http.server as a systemd unit) on 0.0.0.0:9042
+F-port-9042-loopback	F	promise	fast	PASS											0	52.6	a plain TCP listener (python http.server as a systemd unit) on 127.0.0.1:9042
+F-port-9042-private	F	promise	fast	PASS		1.1									0	33.4	a plain TCP listener (python http.server as a systemd unit) on 10.77.0.5:9042
+F-port-9042-public	F	promise	fast	PASS		1.67									0	34.0	a plain TCP listener (python http.server as a systemd unit) on 203.0.113.5:9042
+F-port-9100-all	F	promise	fast	PASS		1.71					OK	First look	sudo ss -tlnp 'sport = :9100'		0	38.4	a plain TCP listener (python http.server as a systemd unit) on 0.0.0.0:9100
+F-port-9100-loopback	F	promise	fast	PASS											0	52.6	a plain TCP listener (python http.server as a systemd unit) on 127.0.0.1:9100
+F-port-9100-private	F	promise	fast	PASS		0.66									0	32.9	a plain TCP listener (python http.server as a systemd unit) on 10.77.0.5:9100
+F-port-9100-public	F	promise	fast	PASS		1.71									0	33.9	a plain TCP listener (python http.server as a systemd unit) on 203.0.113.5:9100
+F-port-9200-all	F	promise	fast	PASS		1.79					OK	First look	sudo ss -tlnp 'sport = :9200'		0	44.4	a plain TCP listener (python http.server as a systemd unit) on 0.0.0.0:9200
+F-port-9200-loopback	F	promise	fast	PASS											0	52.6	a plain TCP listener (python http.server as a systemd unit) on 127.0.0.1:9200
+F-port-9200-private	F	promise	fast	PASS		0.68									0	33.0	a plain TCP listener (python http.server as a systemd unit) on 10.77.0.5:9200
+F-port-9200-public	F	promise	fast	PASS		1.72									0	33.9	a plain TCP listener (python http.server as a systemd unit) on 203.0.113.5:9200
+F-port-9200-v6all	F	promise	fast	PASS		1.8									0	34.5	
+F-port-9300-all	F	promise	fast	PASS		1.24					OK	First look	sudo ss -tlnp 'sport = :9300'		0	44.0	a plain TCP listener (python http.server as a systemd unit) on 0.0.0.0:9300
+F-port-9300-loopback	F	promise	fast	PASS											0	52.5	a plain TCP listener (python http.server as a systemd unit) on 127.0.0.1:9300
+F-port-9300-private	F	promise	fast	PASS		0.8									0	33.5	a plain TCP listener (python http.server as a systemd unit) on 10.77.0.5:9300
+F-port-9300-public	F	promise	fast	PASS		1.33									0	33.9	a plain TCP listener (python http.server as a systemd unit) on 203.0.113.5:9300
+F-port-safe-25-all	F	promise	fast	PASS											0	52.6	a web/app port is not a database: no alert wanted
+F-port-safe-25-loopback	F	promise	fast	PASS											0	52.6	a web/app port is not a database: no alert wanted
+F-port-safe-3000-all	F	promise	fast	PASS											0	52.6	a web/app port is not a database: no alert wanted
+F-port-safe-3000-loopback	F	promise	fast	PASS											0	52.6	a web/app port is not a database: no alert wanted
+F-port-safe-443-all	F	promise	fast	PASS											0	52.6	a web/app port is not a database: no alert wanted
+F-port-safe-443-loopback	F	promise	fast	PASS											0	52.6	a web/app port is not a database: no alert wanted
+F-port-safe-8081-all	F	promise	fast	PASS											0	52.7	a web/app port is not a database: no alert wanted
+F-port-safe-8081-loopback	F	promise	fast	PASS											0	52.6	a web/app port is not a database: no alert wanted
+F-proc-container-miner	C	promise	fast	PASS		6.83									0	84.0	
+F-proc-container-tmp	C	promise	fast	PASS		12.83									0	89.9	
+F-proc-devshm	F	promise	fast	PASS		13.07									0	89.9	
+F-proc-gobuild	F	promise	fast	PASS											0	67.7	Go build caches in /tmp are excluded on purpose
+F-proc-kinsing	F	promise	fast	PASS		5.31									0	82.3	
+F-proc-minername	F	promise	fast	PASS		13.0									0	90.0	
+F-proc-tmp	F	promise	fast	PASS		13.04					OK	First look	ps -o pid,user,etime,%cpu,cmd -p $(pgrep -d, -f '^/(tmp|var/tmp|dev/shm)/')		0	90.0	
+F-proc-vartmp	F	promise	fast	PASS		13.27									0	90.4	
+F-suid-dev-shm	F	promise	fast	PASS		12.66									0	89.8	a root-owned SUID copy of bash in /dev/shm
+F-suid-home-labuser	F	promise	fast	MISSED	MISSED		new FS-0002 sev=critical within 30 | OFF: resolved FS-0002 within 45								0	91.9	a root-owned SUID copy of bash in /home/labuser
+F-suid-srv-gwlwww	F	promise	fast	PASS		11.21									0	87.9	a root-owned SUID copy of bash in /srv/gwlwww
+F-suid-tmp	F	promise	fast	MISSED	MISSED		new FS-0002 sev=critical within 30 | OFF: resolved FS-0002 within 45								0	91.9	a root-owned SUID copy of bash in /tmp
+F-suid-var-tmp	F	promise	fast	MISSED	MISSED		new FS-0002 sev=critical within 30 | OFF: resolved FS-0002 within 45								0	91.9	a root-owned SUID copy of bash in /var/tmp
+F-suid-var-www-html	F	promise	fast	PASS		9.28									0	86.4	a root-owned SUID copy of bash in /var/www/html
+F-unit-runs-from-hidden-dir	F	promise	fast	PASS		1.81									5	57.0	
+F-unit-runs-from-tmp	F	promise	fast	PASS		1.8									5	57.0	
+G-big-log-file	G	promise	full	NOISE	NOISE	44.3			new DISK-0003 / [medium]					DISK-0003|/	7	114.2	
+G-boot-too-small-for-kernel	G	promise	full	NOISE	NOISE	44.76			new DISK-0003 /boot [critical] | resolved DISK-0003 / [medium]					DISK-0003|/boot	7	115.3	/boot is a separate 891 MB partition on this image
+G-clock-not-synced	G	promise	full	PASS		0.93									6	59.8	NTP off and the clock stepped by hand (the kernel marks it unsynchronised)
+G-cpu-pressure	G	promise	fast	BADFIX	BADFIX	28.37					BADFIX	First look	top -o %CPU		0	151.0	12 busy loops on 4 vCPUs
+G-data-disk-readonly	G	promise	fast	PASS		1.28									0	949.3	
+G-disk-boot-100	G	promise	fast	NOISE	NOISE	0.7			new DISK-0003 /boot [critical]					DISK-0003|/boot	3	52.3	one fallocate'd file takes /boot to 100%
+G-disk-boot-82	G	promise	fast	NOISE	NOISE	0.43			worse DISK-0003 /boot [high]					DISK-0003|/boot	3	52.2	one fallocate'd file takes /boot to 82%
+G-disk-boot-92	G	promise	fast	NOISE	NOISE,BADFIX	0.18			worse DISK-0003 /boot [high]		BADFIX	First look	sudo du -xh --max-depth=2 /boot 2>/dev/null | sort -h | tail -20	DISK-0003|/boot	3	55.7	one fallocate'd file takes /boot to 92%
+G-disk-boot-97	G	promise	fast	NOISE	NOISE	0.46			worse DISK-0003 /boot [critical]					DISK-0003|/boot	3	52.3	one fallocate'd file takes /boot to 97%
+G-disk-boot-worse	G	promise	fast	PASS		1.66									0	48.9	already 82%% (alert in PRE, not scored), then 92%%
+G-disk-filling-steadily	G	promise	fast	BADFIX	BADFIX,SLOW	270.33					BADFIX	First look	sudo find /srv/grow -xdev -type f -mmin -10 -size +10M -printf '%s %p\n' 2>/dev/null | sort -rn | head		0	340.9	a 600 MB data disk grows 20 MB/min (about 25 minutes to full)
+G-disk-loop-100	G	promise	fast	PASS		1.55									0	48.0	one fallocate'd file takes /srv/data to 100%
+G-disk-loop-79	G	promise	fast	PASS											0	47.4	one fallocate'd file takes /srv/data to 79%
+G-disk-loop-82	G	promise	fast	PASS		0.15									0	46.4	one fallocate'd file takes /srv/data to 82%
+G-disk-loop-92	G	promise	fast	BADFIX	BADFIX	1.8					BADFIX	First look	sudo du -xh --max-depth=2 /srv/data 2>/dev/null | sort -h | tail -20		0	52.5	one fallocate'd file takes /srv/data to 92%
+G-disk-loop-97	G	promise	fast	PASS		1.27									0	47.9	one fallocate'd file takes /srv/data to 97%
+G-disk-loop-worse	G	promise	fast	PASS		1.73									0	50.0	already 82%% (alert in PRE, not scored), then 92%%
+G-disk-root-79	G	promise	fast	PASS											0	37.4	one fallocate'd file takes / to 79%
+G-disk-root-82	G	promise	fast	PASS		0.5									0	36.9	one fallocate'd file takes / to 82%
+G-disk-root-92	G	promise	fast	BADFIX	BADFIX	1.66					BADFIX	First look	sudo du -xh --max-depth=2 / 2>/dev/null | sort -h | tail -20		0	44.2	one fallocate'd file takes / to 92%
+G-disk-root-97	G	promise	fast	NOISE	NOISE	1.4			new DISK-0003 / [critical]					DISK-0003|/	3	53.3	one fallocate'd file takes / to 97%
+G-disk-root-worse	G	promise	fast	NOISE	NOISE	1.72			worse DISK-0003 / [high] | resolved DISK-0003 / [high]						0	56.4	already 82%% (alert in PRE, not scored), then 92%%
+G-inodes-100	G	promise	fast	PASS		0.81									0	67.6	
+G-inodes-85	G	promise	fast	PASS		1.37					OK	First look	sudo find /srv/ino -xdev -printf '%h\n' | sort | uniq -c | sort -rn | head -20		0	72.0	
+G-nightly-backup-fails	G	promise	fast	PASS		1.33					OK	First look	sudo systemctl status gwl-backup.service --no-pager		3	61.1	
+G-oom-global	G	promise	fast	NOISE	NOISE	1.03			new SVC-0001 gwl-hog.service [high] | resolved SVC-0001 gwl-hog.service [high]						0	67.0	a process eats all RAM (no swap, no limit) until the kernel OOM killer picks it
+G-reboot-required	G	promise	full	PASS		45.19									4	100.3	
+G-tls-letsencrypt-live-700	G	want	full	MISSED	MISSED		new TLS-0001 subject=gwl.example sev=high within fullscan | OFF: resolved TLS-0001 subject=gwl.example within fullscan								0	683.6	certbot creates /etc/letsencrypt/live as 0700 root
+G-tls-letsencrypt-live-755	G	promise	full	MISSED	MISSED		new TLS-0001 subject=gwl.example sev=high within fullscan | OFF: resolved TLS-0001 subject=gwl.example within fullscan								3	684.1	live/ made world-readable (not certbot's default)
+G-tls-nginx-mixed	G	promise	full	PASS		44.62									4	99.2	four certs in /etc/nginx/ssl: expired 2 days ago, 3, 12 and 40 days left. CLEANUP touches /etc/cron.d to force a full round.
+H-swap-fix-as-advised	H	promise	full	PASS		19.84									4	100.4	runs the three commands MEM-0002 gives, exactly, non-interactively
+Z-canary-missed (canary)	Z	promise	fast	MISSED	MISSED		new NET-0001 subject=^1$ within 5								0	39.3	deliberately wrong expectation: must score MISSED
+Z-canary-noise (canary)	Z	promise	fast	NOISE	NOISE				new NET-0001 3306 [critical]						0	52.7	an exposed MySQL port with 'expect nothing': must score NOISE

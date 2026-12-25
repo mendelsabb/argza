@@ -1,0 +1,60 @@
+package checks
+
+import (
+	"io/fs"
+	"sort"
+	"strings"
+
+	"github.com/mendelsabb/argza/internal/check"
+	"github.com/mendelsabb/argza/internal/host"
+)
+
+var secReadable = check.Check{ID: "SEC-0001", Title: "Secret files readable by every user", Category: "security"}
+
+func init() {
+	secReadable.Run = runSecReadable
+	check.Register(secReadable)
+}
+
+func looksSecret(name string) bool {
+	return strings.HasPrefix(name, ".env") && !strings.HasSuffix(name, ".example") && !strings.HasSuffix(name, ".sample") ||
+		strings.HasSuffix(name, ".pem") && !strings.Contains(name, "cert") && !strings.Contains(name, "chain") ||
+		strings.HasSuffix(name, ".key") || strings.HasPrefix(name, "ssh_host_") && strings.HasSuffix(name, "_key") ||
+		strings.HasPrefix(name, "id_") && !strings.HasSuffix(name, ".pub") ||
+		name == ".git-credentials" || name == ".pgpass" || name == ".netrc"
+}
+
+var skipDirs = map[string]bool{"node_modules": true, ".git": true, "vendor": true, "proc": true, "sys": true,
+	".cache": true, "site-packages": true, "__pycache__": true}
+
+// runSecReadable only looks at metadata (stat). It never opens these files.
+func runSecReadable(h *host.Host) []check.Finding {
+	var hits []string
+	wr := h.WalkReport([]string{"/var/www", "/srv", "/opt", "/home", "/root", "/etc/ssl/private", "/etc/ssh", "/app"}, 5, 50000,
+		func(name string) bool { return skipDirs[name] },
+		func(p string, e fs.DirEntry) {
+			if e.IsDir() || !looksSecret(e.Name()) {
+				return
+			}
+			if st, err := h.Stat(p); err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0o004 != 0 {
+				hits = append(hits, p)
+			}
+		})
+	complete := wr.Complete
+	if len(hits) == 0 {
+		if b := blindSpot(secReadable, "no readable secret found in the part scanned", wr.Denied, complete); b != nil {
+			return []check.Finding{*b}
+		}
+		return []check.Finding{secReadable.Ok("no world-readable .env files or private keys in the usual app folders")}
+	}
+	sort.Strings(hits)
+	f := secReadable.Base(check.Fail, check.High)
+	f.Why = "Any compromised service or user account can read these: database passwords, API keys, private keys. " +
+		"If one sits under a web root, the whole internet may be able to download it. argza only checked the " +
+		"permissions; it did not open the files."
+	f.Fix = &check.Fix{Commands: []string{"sudo chmod 600 <file>",
+		"# then make sure the app's own user owns it: sudo chown <app-user> <file>",
+		"# if a file was ever web-reachable or committed, rotate the keys inside it"},
+		Verify: "stat -c '%a %U %n' <file>   # expect 600 or 640", Undo: "sudo chmod 644 <file>"}
+	return withBlindSpots(secReadable, check.Split(f, hits, func(p string) string { return p + " can be read by any user on this server" }), wr.Denied, complete)
+}

@@ -1,0 +1,24 @@
+name: Wrong alert (false alarm or missed problem)
+description: argza alerted when nothing was wrong, or stayed quiet when something was.
+labels: ["alert-quality"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What happened?
+      options: ["False alarm: it alerted, nothing was wrong", "Missed: something broke and it stayed quiet", "Right problem, wrong severity or wording"]
+    validations: {required: true}
+  - type: input
+    id: check
+    attributes: {label: Check ID (e.g. DISK-0003), placeholder: optional}
+  - type: textarea
+    id: story
+    attributes: {label: What was going on on the server?, description: "e.g. a deploy, a reboot, a backup job"}
+    validations: {required: true}
+  - type: textarea
+    id: explain
+    attributes: {label: Output of `argza explain <ID>` (redacted by argza), render: text}
+  - type: input
+    id: system
+    attributes: {label: Distribution and argza version, placeholder: "Ubuntu 24.04, argza 0.1.0"}
+    validations: {required: true}

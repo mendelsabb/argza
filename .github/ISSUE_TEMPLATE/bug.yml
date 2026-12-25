@@ -1,0 +1,12 @@
+name: Bug
+description: argza crashed, printed something wrong, or a command failed.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes: {label: What did you run and what happened?}
+    validations: {required: true}
+  - type: input
+    id: system
+    attributes: {label: Distribution and argza version}
+    validations: {required: true}

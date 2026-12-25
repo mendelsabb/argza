@@ -1,0 +1,77 @@
+# Builds, signs and publishes a release when a version tag (v*) is pushed. Off while the repo is private:
+# keyless signing writes the repo and workflow name to Sigstore's public transparency log.
+#
+# Also builds the .deb/.rpm packages and the signed apt/dnf repositories (argza-repos.tar.gz, to unpack
+# at https://argza.com: apt/, rpm/, argza.asc). Repository signing key, from repository secrets
+# (see docs/RELEASING.md; the job fails rather than publish unsigned repositories):
+#   ARGZA_GPG_PRIVATE_KEY   ASCII-armored private OpenPGP key (RSA 4096)
+#   ARGZA_GPG_PASSPHRASE    its passphrase
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  release:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write      # create the GitHub release
+      id-token: write      # keyless signing (Sigstore) and provenance
+      attestations: write  # build provenance attestation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.12"
+          check-latest: false
+          cache: false
+      - name: test
+        run: go vet ./... && go test -race -count=1 ./... && go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+      - name: signing key present
+        env:
+          KEY: ${{ secrets.ARGZA_GPG_PRIVATE_KEY }}
+        run: test -n "$KEY" || { echo "::error::secret ARGZA_GPG_PRIVATE_KEY is not set (docs/RELEASING.md)"; exit 1; }
+      - name: build (reproducible)
+        run: |
+          for a in amd64 arm64; do
+            CGO_ENABLED=0 GOARCH=$a go build -trimpath -ldflags "-s -w -buildid= -X main.version=${GITHUB_REF_NAME#v}" -o dist/argza-linux-$a ./cmd/argza
+          done
+      - name: packages (.deb, .rpm) from the same binaries
+        run: BIN_DIR=dist scripts/build-packages.sh "$GITHUB_REF_NAME" dist/pkg
+      - name: signed apt and dnf repositories
+        env:
+          ARGZA_GPG_PRIVATE_KEY: ${{ secrets.ARGZA_GPG_PRIVATE_KEY }}
+          ARGZA_GPG_PASSPHRASE: ${{ secrets.ARGZA_GPG_PASSPHRASE }}
+        run: |
+          umask 077
+          k="$RUNNER_TEMP/argza-signing.asc"; p="$RUNNER_TEMP/argza-signing.pass"
+          trap 'rm -f "$k" "$p"' EXIT
+          printf '%s\n' "$ARGZA_GPG_PRIVATE_KEY" > "$k"
+          printf '%s' "$ARGZA_GPG_PASSPHRASE" > "$p"
+          GPG_PASSPHRASE_FILE="$p" scripts/build-repos.sh dist/pkg "$k" "$RUNNER_TEMP/repos"
+          scripts/pin-key.sh install.sh "$RUNNER_TEMP/repos/argza.asc" > "$RUNNER_TEMP/repos/install"
+          tar -C "$RUNNER_TEMP/repos" -czf dist/argza-repos.tar.gz .
+          # release assets: the .debs, and the rpms as signed for the repository
+          cp dist/pkg/*.deb "$RUNNER_TEMP"/repos/rpm/*.rpm dist/ && rm -rf dist/pkg
+      - name: checksums
+        run: cd dist && sha256sum -- argza-linux-* *.deb *.rpm argza-repos.tar.gz > checksums.txt && cat checksums.txt
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: spdx-json
+          output-file: dist/sbom.spdx.json
+          upload-artifact: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: sign checksums (keyless)
+        run: cosign sign-blob --yes --bundle dist/checksums.txt.sigstore.json dist/checksums.txt
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: dist/checksums.txt
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes --verify-tag

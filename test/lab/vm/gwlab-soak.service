@@ -1,0 +1,9 @@
+[Unit]
+Description=argza lab soak (normal operations)
+After=network-online.target docker.service argza.service gwlab-hook.service
+Wants=network-online.target
+[Service]
+ExecStart=/bin/bash /opt/gwlab/vm/soak.sh
+Restart=no
+[Install]
+WantedBy=multi-user.target

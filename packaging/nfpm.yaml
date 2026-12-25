@@ -1,0 +1,54 @@
+# .deb and .rpm for argza, built by scripts/build-packages.sh (nfpm, pinned in that script).
+# scripts/build-packages.sh fills in the ${...} placeholders: VERSION, GOARCH, BIN (the static binary), UNIT (from
+# `argza install --print --package`), MAINTAINER. nfpm takes file times from SOURCE_DATE_EPOCH.
+name: argza
+arch: ${GOARCH}
+platform: linux
+version: ${VERSION}
+release: "1"
+section: admin
+priority: optional
+maintainer: ${MAINTAINER}
+vendor: argza
+homepage: https://github.com/mendelsabb/argza
+license: Apache-2.0
+description: |-
+  Finds what is most likely to hurt this Linux server and keeps watching.
+  argza checks disks, services, logins, open ports and signs of intrusion, explains each problem in plain
+  words with the exact fix, and (once you turn it on) alerts you within seconds when something changes.
+  Read-only, single static binary, no telemetry. Run `sudo argza` to start.
+
+contents:
+  - src: ${BIN}
+    dst: /usr/bin/argza
+    file_info: { mode: 0755 }
+  # installed but NOT enabled: the admin turns it on (sudo argza, option 4, or systemctl enable --now)
+  - src: ${UNIT}
+    dst: /usr/lib/systemd/system/argza.service
+    file_info: { mode: 0644 }
+  - src: internal/install/sysusers.conf
+    dst: /usr/lib/sysusers.d/argza.conf
+    file_info: { mode: 0644 }
+  - src: LICENSE
+    dst: /usr/share/doc/argza/LICENSE
+    file_info: { mode: 0644 }
+  - src: NOTICE
+    dst: /usr/share/doc/argza/NOTICE
+    file_info: { mode: 0644 }
+  - src: README.md
+    dst: /usr/share/doc/argza/README.md
+    file_info: { mode: 0644 }
+  # /etc/argza is never shipped: alerts.conf holds your secrets, so packages never own, replace or delete it.
+
+# the postinstall creates the argza user with systemd-sysusers or, failing that, useradd: minimal rpm
+# images (Amazon Linux 2023 containers) have neither unless shadow-utils is pulled in. Debian-family
+# systems always have useradd (package passwd, priority required).
+overrides:
+  rpm:
+    depends:
+      - shadow-utils
+
+scripts:
+  postinstall: packaging/postinstall.sh
+  preremove: packaging/preremove.sh
+  postremove: packaging/postremove.sh

@@ -1,0 +1,36 @@
+# Runs on every push and pull request: format, vet, unit tests with the race detector, the reproducible
+# build check, and the vulnerability scan. Actions are pinned to full commit SHAs (a moved tag can't
+# inject code), the token is read-only, and nothing here uses secrets.
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.12"
+          check-latest: false
+          cache: false
+      - name: format
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: vet
+        run: go vet ./...
+      - name: unit tests (race detector)
+        run: go test -race -count=1 ./...
+      - name: reproducible build (amd64 twice, same hash) + arm64
+        run: |
+          b() { CGO_ENABLED=0 GOARCH=$1 go build -trimpath -ldflags "-s -w -buildid=" -o dist/argza-$1 ./cmd/argza; }
+          b amd64; a=$(sha256sum dist/argza-amd64 | cut -d' ' -f1)
+          b amd64; [ "$a" = "$(sha256sum dist/argza-amd64 | cut -d' ' -f1)" ]
+          b arm64
+          sha256sum dist/*
+      - name: vulnerability scan (only reachable code)
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
