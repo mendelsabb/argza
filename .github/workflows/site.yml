@@ -34,4 +34,6 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # first run only: create the Pages project (fails harmlessly once it exists)
+          preCommands: wrangler pages project create argza --production-branch=main || true
           command: pages deploy out --project-name=argza --branch=main --commit-dirty=true
