@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write      # create the GitHub release
+      actions: write       # start site.yml so argza.com serves the new installer and repositories
       id-token: write      # keyless signing (Sigstore) and provenance
       attestations: write  # build provenance attestation
     steps:
@@ -75,3 +76,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+      - name: update argza.com (installer and repositories)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref main
