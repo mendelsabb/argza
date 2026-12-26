@@ -29,8 +29,15 @@ gh attestation verify argza-linux-amd64 --repo mendelsabb/argza
 
 ## Packages and repositories
 
-The apt and dnf repositories at https://argza.com are signed with one OpenPGP key (RSA 4096; fingerprint
-published here with the first release). apt checks the signed `InRelease` file and the hash of every package list;
+The apt and dnf repositories at https://argza.com are signed with one OpenPGP key:
+
+```
+argza release signing   RSA 4096, expires 2028-12-25
+B6C7 8381 CA86 DEA9 AEA6  20A2 3F8C 136B 48D0 B789
+```
+
+Check it yourself: `curl -fsSL https://argza.com/argza.asc | gpg --show-keys`. The installer only trusts this exact
+key file (its SHA-256 is pinned in the installer). apt checks the signed `InRelease` file and the hash of every package list;
 dnf checks the signed `repomd.xml` and the signature of every rpm (`gpgcheck=1`, `repo_gpgcheck=1`). `test/pkg.sh`
 proves both refuse a swapped key, an edited package list and an rpm signed by another key. The install script's
 binary path (no apt/dnf) checks the SHA-256 from `checksums.txt`: that catches a corrupted download, not a

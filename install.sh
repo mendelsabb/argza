@@ -144,7 +144,15 @@ EOF
 	# refresh only argza's list: fast, and a broken third-party repo elsewhere can't stop the install
 	$SUDO apt-get update -qq -o DPkg::Lock::Timeout=300 -o Dir::Etc::sourcelist=sources.list.d/argza.sources \
 		-o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0
-	$SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o DPkg::Lock::Timeout=300 argza
+	# dpkg's progress lines and needrestart's report are noise here: keep them in a log, show it only on failure
+	if $SUDO env DEBIAN_FRONTEND=noninteractive NEEDRESTART_SUSPEND=1 apt-get install -y -qq -o Dpkg::Use-Pty=0 \
+		-o DPkg::Lock::Timeout=300 argza >"$TMP/apt.log" 2>&1; then
+		grep -v -E '^(Selecting previously|Preparing to unpack|Unpacking |Setting up |\(Reading database|Processing triggers|Scanning |Running kernel|No (services|containers|user sessions|VM guests)|packages have been installed but needrestart|argza is installed\. Next)' \
+			"$TMP/apt.log" | grep -v '^[[:space:]]*$' || true
+	else
+		cat "$TMP/apt.log" >&2
+		die "apt-get could not install argza (the output above says why)."
+	fi
 }
 
 install_rpm() {
