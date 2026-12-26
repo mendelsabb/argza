@@ -35,7 +35,7 @@ Usage:
   argza scan [--all] [--json|--plain]  scan this machine (read-only, nothing leaves it)
   argza explain <ID>              everything about one finding, ready to paste into a chat
   argza                           a menu (in a terminal)
-  sudo argza setup                answer 5 questions so checks fit this server
+  sudo argza setup                answer 7 questions so checks fit this server
   sudo argza fix [ID]             fix problems step by step; asks before running anything
   sudo argza status               is argza watching? when did it last check?
   sudo argza test-alert           send a test message to your phone/Slack/Discord
@@ -172,7 +172,9 @@ func main() {
 				fmt.Fprintln(os.Stderr, "argza: run with sudo (the alerts file is root-only)")
 				os.Exit(1)
 			}
-			u.TestAlert()
+			if !u.TestAlert() {
+				os.Exit(1)
+			}
 		default:
 			u.Menu()
 		}

@@ -65,11 +65,11 @@ checks its SHA-256. Nothing is enabled or started by installing. Manual setup an
 ## Use it
 ```
 argza                         # a menu: scan, fix, set up, watch, status
-sudo argza setup              # 5 questions so the checks fit THIS server (cloud firewall? backups? when to wake you?)
+sudo argza setup              # 7 questions so the checks fit THIS server (cloud firewall? backups? when to wake you?)
 argza scan [--all]            # health grade, a map of the server, problems ranked; --json for machines, --plain for logs
 argza explain SSH-0001        # one problem in full: what, why, the exact fix, how to check, how to undo
 sudo argza fix [ID]           # guided fixes: shows each command and runs it only after your yes, then re-checks
-sudo argza install            # turn on 24/7 watching (hardened systemd service)
+sudo argza install            # install the hardened service (sudo argza, option 4, also starts it)
 sudo argza status             # "on duty · last check 2 s ago · nothing needs your attention"
 sudo argza changes [week]     # what changed since day one (or last week)
 sudo argza test-alert         # send a test message to your phone/Slack/Discord

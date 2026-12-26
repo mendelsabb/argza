@@ -641,3 +641,29 @@ func (s *Sender) post(c Channel, e Event) (int, time.Duration, error) {
 	}
 	return resp.StatusCode, ra, nil
 }
+
+// ProbeResult is what one channel answered to a test message.
+type ProbeResult struct {
+	Kind   string
+	Status int   // HTTP status, 0 when the request never got an answer
+	Err    error // never contains the channel URL (it can hold a secret token)
+}
+
+// OK reports whether the channel accepted the message.
+func (r ProbeResult) OK() bool { return r.Err == nil && r.Status >= 200 && r.Status < 300 }
+
+// Probe sends e to every channel right now, one after another, and reports what each answered. Unlike
+// Send it has no queue, no outbox and no retries: it is for `argza test-alert`, where "sent" has to mean
+// the service accepted it.
+func Probe(cfg Config, e Event) []ProbeResult {
+	s := &Sender{cfg: cfg, client: &http.Client{
+		Timeout:       10 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
+	out := make([]ProbeResult, 0, len(cfg.Channels))
+	for _, c := range cfg.Channels {
+		code, _, err := s.post(c, e)
+		out = append(out, ProbeResult{Kind: c.Kind, Status: code, Err: err})
+	}
+	return out
+}

@@ -116,8 +116,8 @@ pid=$(x 'systemctl show -p MainPID --value argza')
 [ "$(x "ps -o user= -p $pid")" = argza ] || fail "enable --now: not user argza"
 ok "systemctl enable --now argza: on duty as user argza"
 x 'systemctl disable --now argza 2>/dev/null'
-# 4 = watch, y = turn on, 4 = alerts "not now", Enter, q = quit
-menu=$(x "printf '4\ny\n4\n\nq\n' | TERM=xterm script -qec argza /dev/null" 2>&1 || true)
+# 4 = watch, y = turn on, 6 = alerts "not now", Enter, q = quit
+menu=$(x "printf '4\ny\n6\n\nq\n' | TERM=xterm script -qec argza /dev/null" 2>&1 || true)
 echo "$menu" | grep 'copying argza' >/dev/null && fail "menu copied the binary"
 x 'test ! -e /usr/local/bin/argza && test ! -e /etc/systemd/system/argza.service' || fail "menu wrote a hand-install layout"
 [ "$(x 'systemctl is-enabled argza')" = enabled ] || { echo "$menu" | tail -20; fail "menu did not enable"; }

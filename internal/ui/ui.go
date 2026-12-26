@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"time"
 
@@ -590,18 +591,52 @@ func (u UI) Watch() {
 }
 
 // TestAlert sends one calm message to every alert channel, so you can see alerts reach you.
-func (u UI) TestAlert() {
+// It returns false when no channel is set up or any channel refused the message.
+func (u UI) TestAlert() bool {
 	cfg, err := watch.LoadConfig(install.AlertsPath)
 	if err != nil || len(cfg.Channels) == 0 {
 		fmt.Fprintf(u.Out, "  %s\n", u.St.Yellow("No alert channel set up yet: run sudo argza, option 4."))
-		return
+		return false
 	}
-	fmt.Fprintf(u.Out, "  %s", u.St.Dim("Sending a test message..."))
-	s := watch.NewSender(cfg)
-	s.Send(watch.Event{Kind: "digest", Host: hostName(), At: time.Now(),
+	fmt.Fprintf(u.Out, "  %s\n", u.St.Dim("Sending a test message to each channel..."))
+	res := watch.Probe(cfg, watch.Event{Kind: "digest", Host: hostName(), At: time.Now(),
 		Finding: check.Finding{Severity: check.Info, Summary: "test message: alerts from this server reach you."}})
-	s.Close(10 * time.Second)
-	fmt.Fprintf(u.Out, " %s\n  %s\n", u.St.Green("sent"), u.St.Dim("Didn't get it within a minute? Check the address in "+install.AlertsPath))
+	ok := true
+	for _, r := range res {
+		switch {
+		case r.OK():
+			fmt.Fprintf(u.Out, "  %s %-8s %s\n", u.St.Green("✔"), r.Kind, u.St.Dim(fmt.Sprintf("accepted (HTTP %d)", r.Status)))
+		case r.Err != nil:
+			ok = false
+			fmt.Fprintf(u.Out, "  %s %-8s %s\n", u.St.Red("✗"), r.Kind, "no answer: check this server's internet access and DNS")
+		default:
+			ok = false
+			fmt.Fprintf(u.Out, "  %s %-8s %s\n", u.St.Red("✗"), r.Kind, probeHint(r.Kind, r.Status))
+		}
+	}
+	if ok {
+		fmt.Fprintf(u.Out, "  %s\n", u.St.Dim("Accepted means the service took it. Not on your phone within a minute? Check the app is subscribed."))
+	} else {
+		fmt.Fprintf(u.Out, "  %s\n", u.St.Dim("Fix the address in "+install.AlertsPath+", then run sudo argza test-alert again."))
+	}
+	return ok
+}
+
+// probeHint turns a refused test message into the likely cause.
+func probeHint(kind string, code int) string {
+	switch {
+	case code == 401 || code == 403:
+		return fmt.Sprintf("refused (HTTP %d): the token or webhook is not valid, or the topic is protected", code)
+	case code == 404:
+		return "refused (HTTP 404): the webhook or bot address is wrong or was deleted"
+	case code == 429:
+		return "rate-limited (HTTP 429): too many messages, wait a minute and try again"
+	case code >= 300 && code < 400:
+		return fmt.Sprintf("redirected (HTTP %d): use the final address, argza does not follow redirects", code)
+	case code >= 500:
+		return fmt.Sprintf("the %s service had an error (HTTP %d): try again in a few minutes", kind, code)
+	}
+	return fmt.Sprintf("refused (HTTP %d)", code)
 }
 
 // alertsMenu shows where alerts go on a server that is already watched, and offers to add a channel
@@ -647,8 +682,8 @@ func (u UI) alertsMenu() {
 // alertChannel asks where alerts go and adds that line to alerts.conf. It reports whether it added one.
 func (u UI) alertChannel() bool {
 	fmt.Fprintf(u.Out, "    %s  Phone notifications with the free ntfy app %s\n", u.St.Bold("1"), u.St.Yellow("(easiest)"))
-	fmt.Fprintf(u.Out, "    %s  Slack\n    %s  Discord\n    %s  Not now (problems still go to the log: journalctl -u argza)\n",
-		u.St.Bold("2"), u.St.Bold("3"), u.St.Bold("4"))
+	fmt.Fprintf(u.Out, "    %s  Slack\n    %s  Discord\n    %s  Telegram\n    %s  Any webhook (your own endpoint, JSON)\n    %s  Not now (problems still go to the log: journalctl -u argza)\n",
+		u.St.Bold("2"), u.St.Bold("3"), u.St.Bold("4"), u.St.Bold("5"), u.St.Bold("6"))
 	var line string
 	switch u.ask("  >", "1") {
 	case "1":
@@ -665,6 +700,10 @@ func (u UI) alertChannel() bool {
 		line = u.webhook("slack", "Slack", "https://hooks.slack.com/")
 	case "3":
 		line = u.webhook("discord", "Discord", "https://discord.com/api/webhooks/")
+	case "4":
+		line = u.telegram()
+	case "5":
+		line = u.webhook("webhook", "HTTPS", "https://")
 	default:
 		return false
 	}
@@ -697,6 +736,23 @@ func (u UI) webhook(kind, name, prefix string) string {
 	}
 	return kind + " " + url
 }
+
+// telegram asks for a bot token and chat id and returns the alerts.conf line, or "" if they don't look right.
+func (u UI) telegram() string {
+	fmt.Fprintf(u.Out, "    %s\n", u.St.Dim("Create a bot with @BotFather (it gives you the token), send your bot one message, then open\n    https://api.telegram.org/bot<TOKEN>/getUpdates to find your chat id."))
+	token := u.ask("Bot token:", "")
+	chat := u.ask("Chat id:", "")
+	if !telegramToken.MatchString(token) || !telegramChat.MatchString(chat) {
+		fmt.Fprintf(u.Out, "    %s\n", u.St.Yellow("That doesn't look like a bot token and chat id; skipped. You can add it later in "+install.AlertsPath))
+		return ""
+	}
+	return "telegram https://api.telegram.org/bot" + token + "/sendMessage?chat_id=" + chat
+}
+
+var (
+	telegramToken = regexp.MustCompile(`^[0-9]{5,15}:[A-Za-z0-9_-]{30,64}$`)
+	telegramChat  = regexp.MustCompile(`^-?[0-9]{3,20}$`)
+)
 
 func run(name string, args ...string) error {
 	out, err := exec.Command(name, args...).CombinedOutput()
