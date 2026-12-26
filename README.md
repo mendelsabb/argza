@@ -145,6 +145,17 @@ open problems are remembered across restarts and upgrades. Per channel there is 
   root-only files), single static binary, reproducible build
 - zero telemetry: argza never phones home
 
+## Uninstall
+
+```sh
+sudo argza uninstall            # shows exactly what it deletes, then asks; keeps your settings and history
+sudo argza uninstall --purge    # also deletes /etc/argza (alert channels), /var/lib/argza and the argza user
+```
+
+It deletes only files argza can prove it wrote: a service file or binary you wrote yourself is listed as kept,
+never removed. Installed from the package? It tidies up its own files and then tells you the last step
+(`sudo apt remove argza` or `sudo dnf remove argza`). In scripts, add `--yes`.
+
 ## Status
 v0.1 development. `test/run.sh` passes on amd64 and arm64 against Ubuntu 24.04/22.04, Debian 12, Rocky 9,
 Alma 9, Amazon Linux 2023, Alpine 3.21 and Fedora 41, plus deliberately misconfigured Ubuntu and Rocky images

@@ -4,10 +4,13 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"flag"
 	"fmt"
+	"golang.org/x/sys/unix"
 	"os"
+	"os/exec"
 	"os/signal"
 	"strings"
 	"syscall"
@@ -46,6 +49,7 @@ Usage:
   argza watch                     keep watching and alert on changes (used by the service)
   sudo argza install [--deep]     install the hardened background service (prints how to start it)
   argza install --print [--deep]  only print the service file (--package: the one the .deb/.rpm ships)
+  sudo argza uninstall [--purge]  remove argza; shows what it deletes and asks first (--yes: don't ask)
   sudo argza auto-update on|off   let unattended-upgrades install argza updates (apt; off by default)
   argza mcp                       MCP server on stdin/stdout for AI assistants (read-only)
   argza version
@@ -73,6 +77,8 @@ func main() {
 	deep := fs.Bool("deep", false, "install: let the service read root-only files (never secret files)")
 	printOnly := fs.Bool("print", false, "install: print the unit instead of writing it")
 	pkgUnit := fs.Bool("package", false, "install --print: print the unit the .deb/.rpm ships (/usr/bin/argza)")
+	purge := fs.Bool("purge", false, "uninstall: also delete settings, history and the argza user")
+	yes := fs.Bool("yes", false, "uninstall: don't ask (for scripts)")
 	alerts := fs.String("alerts", "", "watch: alerts config file (default: systemd credential or /etc/argza/alerts.conf)")
 	state := fs.String("state", os.Getenv("STATE_DIRECTORY"), "watch: directory for the last report and alert history")
 	fast := fs.Duration("fast", 2*time.Second, "watch: interval for fast probes (ports, OOM, read-only disks)")
@@ -138,6 +144,8 @@ func main() {
 		if err := mcp.Serve(h, version, os.Stdin, os.Stdout); err != nil {
 			os.Exit(1)
 		}
+	case "uninstall":
+		os.Exit(uninstallCmd(*purge, *yes))
 	case "install":
 		bin, _ := os.Executable()
 		if *printOnly {
@@ -334,4 +342,50 @@ func rulesCmd(h *host.Host, sub, pack string, asJSON bool) int {
 		return 2
 	}
 	return 0
+}
+
+// uninstallCmd removes argza: it shows the plan, asks for "yes" (unless --yes) and removes only files
+// argza wrote. Settings and history stay unless --purge.
+func uninstallCmd(purge, yes bool) int {
+	if os.Geteuid() != 0 {
+		fmt.Fprintln(os.Stderr, "argza: run with sudo: sudo argza uninstall")
+		return 1
+	}
+	l := install.Layout{}
+	p := l.Plan(purge)
+	if p.Nothing() {
+		_ = exec.Command("systemctl", "disable", "--now", "argza").Run() // a unit someone else wrote may still run it
+		fmt.Println("argza is not installed here: nothing to remove.")
+		return 0
+	}
+	p.Print(os.Stdout)
+	if !yes {
+		if !isTerminal(os.Stdin) {
+			fmt.Fprintln(os.Stderr, "argza: not a terminal; add --yes to uninstall without asking")
+			return 1
+		}
+		fmt.Print("\nType yes to uninstall: ")
+		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+		if strings.TrimSpace(strings.ToLower(line)) != "yes" {
+			fmt.Println("Nothing changed.")
+			return 1
+		}
+	}
+	err := l.Apply(os.Stdout, p)
+	switch {
+	case err != nil:
+		fmt.Fprintln(os.Stderr, "argza: some steps failed (above); nothing else was touched")
+		return 1
+	case p.Package != "":
+		fmt.Println("\nLast step: " + p.Package)
+	default:
+		fmt.Println("\nargza is uninstalled.")
+	}
+	return 0
+}
+
+// isTerminal asks the kernel, so /dev/null (also a character device) does not count.
+func isTerminal(f *os.File) bool {
+	_, err := unix.IoctlGetTermios(int(f.Fd()), unix.TCGETS)
+	return err == nil
 }
