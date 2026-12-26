@@ -251,7 +251,7 @@ func runNewUsers(h *host.Host) []check.Finding {
 		f.Why = "Installing a package or adding a teammate creates accounts, and that's fine. Attackers also add " +
 			"an account so they can come back later, so every new one deserves a look."
 		f.Fix = &check.Fix{Commands: []string{
-			"id " + q(a.Name) + "; sudo grep -h " + q(a.Name) + " /var/log/auth.log* 2>/dev/null | tail   # who created it, when",
+			"id " + q(a.Name) + "; sudo grep -h " + q(a.Name) + " /var/log/auth.log* /var/log/secure* 2>/dev/null | tail   # who created it, when",
 			"sudo userdel -r " + q(a.Name) + "   # only if nobody on your team created it",
 		}}
 		out = append(out, f)

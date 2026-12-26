@@ -336,7 +336,7 @@ func Write(w io.Writer, bin string, deep bool) error {
 		if err := l.packaged(w, deep); err != nil {
 			return err
 		}
-		fmt.Fprintf(w, "using the package's service (%s)\n\nStart it:\n  sudo systemctl daemon-reload && sudo systemctl enable --now argza\n"+
+		fmt.Fprintf(w, "using the package's service (%s)\n\nStart it:\n  sudo argza start\n"+
 			"Watch it:\n  journalctl -u argza -f\n", PackagedUnitPath)
 		return nil
 	}
@@ -346,7 +346,7 @@ func Write(w io.Writer, bin string, deep bool) error {
 	if err := os.WriteFile(UnitPath, []byte(Unit(abs, deep)), 0o644); err != nil {
 		return err
 	}
-	fmt.Fprintf(w, "wrote %s\n\nStart it:\n  sudo systemctl daemon-reload && sudo systemctl enable --now argza\n"+
+	fmt.Fprintf(w, "wrote %s\n\nStart it:\n  sudo argza start\n"+
 		"Watch it:\n  journalctl -u argza -f\n", UnitPath)
 	return nil
 }

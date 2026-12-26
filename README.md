@@ -12,16 +12,25 @@ $ argza scan
 ```
 
 ## Install
-Not released yet: there is no public download or install command until the first signed release. When it
-ships, the one-line installer will add a signed apt/dnf repository and trust only the signing key pinned
-inside the released script. For now, build from source (`go build ./cmd/argza`) and run:
 ```
-sudo argza                                     # scan, set up, and option 4 to watch 24/7
+curl -fsSL https://argza.com/install | sh
+sudo argza
 ```
-On Ubuntu/Debian this adds a signed apt repository, on RHEL/Rocky/Alma/Fedora/Amazon Linux a signed dnf
-repository (updates then come with `apt upgrade` / `dnf upgrade`); elsewhere it downloads the static binary and
-checks its SHA-256. Nothing is enabled or started by installing. Manual setup and how releases are signed:
-`docs/RELEASING.md`.
+That's it. The menu scans the server, asks a few questions so the checks fit it, and option 4 keeps it
+watching 24/7 with alerts to your phone (ntfy), Slack, Discord, Telegram or any webhook.
+
+Ubuntu, Debian, RHEL, Rocky, Alma, Fedora and Amazon Linux, on amd64 and arm64.
+
+**What the installer does:** on Ubuntu/Debian it adds a signed apt repository, on RHEL-family systems a signed
+dnf repository, so updates come with `apt upgrade` / `dnf upgrade`. It trusts only the signing key whose
+fingerprint is pinned inside the released script (see [SECURITY.md](SECURITY.md)). Elsewhere it downloads the
+static binary and checks its SHA-256. Nothing is enabled or started by installing, and nothing leaves the
+server until you choose where alerts go.
+
+Prefer to read it first? `curl -fsSL https://argza.com/install -o install.sh && less install.sh && sh install.sh`.
+Packages and checksums are also on the [releases page](https://github.com/mendelsabb/argza/releases).
+
+Remove it any time with `sudo argza uninstall` (add `--purge` to delete its settings and history too).
 
 ## What it checks (56 checks)
 - **Things that take servers down:** full disks and inodes, **a disk that will be full in N minutes at the current
@@ -55,7 +64,7 @@ checks its SHA-256. Nothing is enabled or started by installing. Manual setup an
   calls itself)**, **programs disguised as kernel threads**, **processes hidden behind a mount over /proc**,
   `ld.so.preload` hooks and services that run from temp or hidden folders, cron jobs (including hidden ones and
   cron.hourly scripts) that download and run scripts, **system accounts given a login shell**, **SSH keys added to
-  any account** (needs deep mode: `sudo argza install --deep`), **password changes**, half-broken package installs that silently stop security updates.
+  any account** (needs deep mode: `sudo argza start --deep`), **password changes**, half-broken package installs that silently stop security updates.
 - **The kernel itself:** **the module loader or crash handler pointed at another program** (how kernel exploits
   and container escapes get root) and **kernel modules hidden from the module list** (rootkits).
 - **The guard itself:** argza restarts however often it is killed, **sends "argza was stopped" before it goes**
@@ -69,7 +78,7 @@ sudo argza setup              # 7 questions so the checks fit THIS server (cloud
 argza scan [--all]            # health grade, a map of the server, problems ranked; --json for machines, --plain for logs
 argza explain SSH-0001        # one problem in full: what, why, the exact fix, how to check, how to undo
 sudo argza fix [ID]           # guided fixes: shows each command and runs it only after your yes, then re-checks
-sudo argza install            # install the hardened service (sudo argza, option 4, also starts it)
+sudo argza start              # install the hardened service and start watching (sudo argza stop to turn off)
 sudo argza status             # "on duty · last check 2 s ago · nothing needs your attention"
 sudo argza changes [week]     # what changed since day one (or last week)
 sudo argza test-alert         # send a test message to your phone/Slack/Discord

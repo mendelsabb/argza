@@ -532,7 +532,7 @@ func (u UI) Watch() {
 	}
 	fmt.Fprintf(u.Out, "\n  %s\n  %s\n", u.St.Bold("Turn on 24/7 watching"),
 		"argza will run in the background, check the server every few seconds, and message you when something\n"+
-			"  goes wrong (and when it's fixed). It uses ~7 MB of memory, can never take more than 64 MB, and only reads.")
+			"  goes wrong (and when it's fixed). It uses about 10 MB of memory, can never take more than 64 MB, and only reads.")
 	if strings.ToLower(u.ask("\n  Turn it on now? (y/n)", "y")) != "y" {
 		u.WatchHelp()
 		return
@@ -775,11 +775,76 @@ func hostName() string {
 
 func (u UI) WatchHelp() {
 	fmt.Fprintf(u.Out, "\n  %s\n", u.St.Bold("Turn on 24/7 watching:"))
-	for _, c := range []string{"sudo argza install", "sudo systemctl daemon-reload && sudo systemctl enable --now argza",
+	for _, c := range []string{"sudo argza start",
 		"sudo nano /etc/argza/alerts.conf   # add where alerts go (phone app ntfy, Slack, Telegram...)", "sudo systemctl restart argza"} {
 		fmt.Fprintf(u.Out, "    %s\n", u.St.Cyan(c))
 	}
-	fmt.Fprintf(u.Out, "  %s\n", u.St.Dim("It uses ~7 MB of memory, can't take more than 64 MB, and changes nothing on the server."))
+	fmt.Fprintf(u.Out, "  %s\n", u.St.Dim("It uses about 10 MB of memory, can't take more than 64 MB, and changes nothing on the server."))
+}
+
+// Start installs the service (keeping deep mode if it was on) and starts it, in one step, with no
+// questions: the command-line twin of the menu's "watch" option. Alert channels stay as they are.
+func (u UI) Start(deep bool) bool {
+	exe, err := os.Executable()
+	if err != nil {
+		fmt.Fprintf(u.Out, "  %s %v\n", u.St.Red("✗"), err)
+		return false
+	}
+	bin := "/usr/local/bin/argza"
+	switch install.ModeFor(exe) {
+	case install.Conflict:
+		fmt.Fprintf(u.Out, "  %s the argza package is installed, but this is another copy (%s).\n    %s\n",
+			u.St.Red("✗"), exe, u.St.Cyan("Use the package's: sudo "+install.PackagedBin+" start"))
+		return false
+	case install.Package:
+		bin = install.PackagedBin
+	default:
+		if exe != bin {
+			if err := run("install", "-m", "755", exe, bin); err != nil {
+				fmt.Fprintf(u.Out, "  %s could not copy argza to %s: %v\n", u.St.Red("✗"), bin, err)
+				return false
+			}
+		}
+	}
+	if err := install.Write(io.Discard, bin, deep || install.DeepOn()); err != nil {
+		fmt.Fprintf(u.Out, "  %s %v\n", u.St.Red("✗"), err)
+		return false
+	}
+	err = run("systemctl", "daemon-reload")
+	if err == nil {
+		err = run("systemctl", "enable", "argza")
+	}
+	if err == nil {
+		err = run("systemctl", "restart", "argza") // restart, so a changed alerts file or upgrade is picked up
+	}
+	if err != nil {
+		fmt.Fprintf(u.Out, "  %s could not start argza: %v\n  %s\n", u.St.Red("✗"), err, u.St.Dim("See why: journalctl -u argza -n 20"))
+		return false
+	}
+	for i := 0; i < 20 && !fresh(time.Minute); i++ {
+		time.Sleep(500 * time.Millisecond)
+	}
+	u.Status()
+	if !u.hasChannel() {
+		fmt.Fprintf(u.Out, "  %s\n  %s\n\n", u.St.Yellow("Alerts have nowhere to go yet, so you'll only see them in: journalctl -u argza -f"),
+			u.St.Dim("Send them to your phone, Slack, Discord or Telegram: sudo argza, option 4"))
+	}
+	return true
+}
+
+func (u UI) hasChannel() bool {
+	cfg, err := watch.LoadConfig(install.AlertsPath)
+	return err == nil && len(cfg.Channels) > 0
+}
+
+// Stop turns the watcher off (until "sudo argza start"). Settings and history are kept.
+func (u UI) Stop() bool {
+	if err := run("systemctl", "disable", "--now", "argza"); err != nil {
+		fmt.Fprintf(u.Out, "  %s could not stop argza: %v\n", u.St.Red("✗"), err)
+		return false
+	}
+	fmt.Fprintf(u.Out, "\n  %s  argza is off. Settings and history are kept. Turn it back on: sudo argza start\n\n", u.St.Yellow("○"))
+	return true
 }
 
 // Status tells you, calmly, whether argza is on duty.
@@ -792,7 +857,7 @@ func (u UI) Status() {
 			return
 		}
 		fmt.Fprintf(u.Out, "\n  %s  argza is not watching this server.\n  %s\n\n", u.St.Yellow("○"),
-			u.St.Dim("Turn it on: sudo argza install, then sudo systemctl enable --now argza"))
+			u.St.Dim("Turn it on: sudo argza start"))
 		return
 	}
 	var hb struct {
@@ -819,7 +884,7 @@ func (u UI) Status() {
 		// be honest: the background service runs without root powers, so a few checks can't see everything
 		fmt.Fprintf(u.Out, "  %s  %d check(s) can't run in the background without extra read access: %s\n     %s\n",
 			u.St.Yellow("◐"), n, strings.Join(hb.Blind, ", "),
-			u.St.Dim("Full picture now: sudo argza scan · Let the watcher read them too: sudo argza install --deep && sudo systemctl daemon-reload && sudo systemctl restart argza"))
+			u.St.Dim("Full picture now: sudo argza scan · Let the watcher read them too: sudo argza start --deep"))
 	}
 	fmt.Fprintln(u.Out)
 }

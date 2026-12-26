@@ -40,6 +40,7 @@ Usage:
   argza                           a menu (in a terminal)
   sudo argza setup                answer 7 questions so checks fit this server
   sudo argza fix [ID]             fix problems step by step; asks before running anything
+  sudo argza start [--deep]       start watching 24/7 (installs the background service; stop: sudo argza stop)
   sudo argza status               is argza watching? when did it last check?
   sudo argza test-alert           send a test message to your phone/Slack/Discord
   sudo argza changes [week]       what changed since day one (or last week): accounts, ports, services...
@@ -47,7 +48,7 @@ Usage:
   sudo argza rules init [pack]    write a starter rules file (packs: basics, production, strict)
   argza list                      list every check
   argza watch                     keep watching and alert on changes (used by the service)
-  sudo argza install [--deep]     install the hardened background service (prints how to start it)
+  sudo argza install [--deep]     only install the background service, without starting it
   argza install --print [--deep]  only print the service file (--package: the one the .deb/.rpm ships)
   sudo argza uninstall [--purge]  remove argza; shows what it deletes and asks first (--yes: don't ask)
   sudo argza auto-update on|off   let unattended-upgrades install argza updates (apt; off by default)
@@ -160,7 +161,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, "argza:", err)
 			os.Exit(1)
 		}
-	case "setup", "fix", "status", "menu", "test-alert", "changes":
+	case "setup", "fix", "status", "menu", "test-alert", "changes", "start", "stop":
 		u := ui.UI{H: h, Version: version, St: style(), In: profile.NewAsk(os.Stdin), Out: os.Stdout}
 		switch cmd {
 		case "setup":
@@ -169,6 +170,18 @@ func main() {
 			u.Fix(strings.ToUpper(fs.Arg(0)))
 		case "status":
 			u.Status()
+		case "start", "stop":
+			if os.Geteuid() != 0 {
+				fmt.Fprintf(os.Stderr, "argza: run with sudo: sudo argza %s\n", cmd)
+				os.Exit(1)
+			}
+			ok := u.Stop
+			if cmd == "start" {
+				ok = func() bool { return u.Start(*deep) }
+			}
+			if !ok() {
+				os.Exit(1)
+			}
 		case "changes":
 			since := "day-one"
 			if fs.Arg(0) == "week" {
