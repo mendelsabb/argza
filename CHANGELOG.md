@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.1
+
+- `sudo argza start [--deep]` / `sudo argza stop`: turn 24/7 watching on or off in one command (installs the
+  service, enables and restarts it, shows status and where alerts go). Every hint now points at it.
+- Quieter installer: no dpkg progress or needrestart noise (the full log is shown if apt fails).
+- New-user alert advice also looks in `/var/log/secure` (Red Hat family servers have no auth.log).
+- Honest footprint: about 10 MB of memory (measured), hard cap still 64 MB.
+- README: the real install line, what the installer does, how to read it first.
+- Tested from argza.com on fresh Ubuntu 24.04, Debian 12 and Rocky Linux 9 (SELinux enforcing, no denials).
+
 ## 0.1.0 (first public release)
 
 - `argza scan`: 56 checks for the gaps that take Linux servers down or let attackers in (disks, memory,
