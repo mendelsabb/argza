@@ -1,8 +1,9 @@
 # Builds, signs and publishes a release when a version tag (v*) is pushed. Off while the repo is private:
 # keyless signing writes the repo and workflow name to Sigstore's public transparency log.
 #
-# Also builds the .deb/.rpm packages and the signed apt/dnf repositories (argza-repos.tar.gz, to unpack
-# at https://argza.com: apt/, rpm/, argza.asc). Repository signing key, from repository secrets
+# Also builds the .deb/.rpm packages and the signed apt/dnf repositories (argza-repos.tar.gz). argza.com
+# serves them (apt/, rpm/, argza.asc, /install); the website is deployed from a separate private repo
+# that picks up each new release by itself. Repository signing key, from repository secrets
 # (see docs/RELEASING.md; the job fails rather than publish unsigned repositories):
 #   ARGZA_GPG_PRIVATE_KEY   ASCII-armored private OpenPGP key (RSA 4096)
 #   ARGZA_GPG_PASSPHRASE    its passphrase
@@ -18,7 +19,6 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write      # create the GitHub release
-      actions: write       # start site.yml so argza.com serves the new installer and repositories
       id-token: write      # keyless signing (Sigstore) and provenance
       attestations: write  # build provenance attestation
     steps:
@@ -76,7 +76,3 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
-      - name: update argza.com (installer and repositories)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref main
