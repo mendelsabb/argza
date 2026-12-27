@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path"
 	"regexp"
 	"sort"
@@ -34,8 +35,15 @@ func init() {
 	check.Register(iocCron)
 }
 
-// runIOCProc reads only each process's short name (comm) and argv[0]. It never keeps arguments, which
-// can hold passwords, and never reads environ.
+func trunc120(s string) string {
+	if len(s) > 120 {
+		return s[:120]
+	}
+	return s
+}
+
+// runIOCProc reads only each process's short name (comm), argv[0], and the kernel-set exe link. It never
+// keeps arguments, which can hold passwords, and never reads environ.
 func runIOCProc(h *host.Host) []check.Finding {
 	ents, err := h.ReadDir("/proc")
 	if err != nil {
@@ -59,14 +67,25 @@ func runIOCProc(h *host.Host) []check.Finding {
 			}
 			arg0 = string(cl) // argv[0] only
 		}
+		// /proc/PID/exe is the real program file, set by the kernel: comm and argv[0] can lie about the
+		// name and the path, this can't. Reading another user's exe link needs privilege, so when it
+		// fails (unprivileged run) exe stays "" and we fall back to the name/argv[0] checks below, no
+		// regression. A trailing " (deleted)" means the binary was unlinked while running; we strip it
+		// so a normal daemon still running its old file after a package upgrade (exe in /usr) is not
+		// flagged, while a miner that deleted its file from /tmp or /dev/shm still is.
+		exe := ""
+		if e, err := os.Readlink(h.Path("/proc/" + pid + "/exe")); err == nil {
+			exe = strings.TrimSuffix(e, " (deleted)")
+		}
 		switch {
-		case minerNames[strings.ToLower(name)] || minerNames[strings.ToLower(path.Base(arg0))]:
-			hits = append(hits, "process named "+name)
+		case minerNames[strings.ToLower(name)] || minerNames[strings.ToLower(path.Base(arg0))] ||
+			(exe != "" && minerNames[strings.ToLower(path.Base(exe))]):
+			hits = append(hits, "process "+pid+" named "+name)
 		case tmpExe.MatchString(arg0) && !buildTmp.MatchString(arg0):
-			if len(arg0) > 120 {
-				arg0 = arg0[:120]
-			}
-			tmp = append(tmp, "process running from "+arg0)
+			tmp = append(tmp, "process "+pid+" ("+name+") running from "+trunc120(arg0))
+		case exe != "" && tmpExe.MatchString(exe) && !buildTmp.MatchString(exe):
+			// argv[0] hid where it runs (a spoofed name like "nginx"), but the kernel-set exe gives it away.
+			tmp = append(tmp, "process "+pid+" ("+name+") whose real program is "+trunc120(exe))
 		}
 	}
 	if len(hits) == 0 && len(tmp) == 0 {
@@ -83,7 +102,8 @@ func runIOCProc(h *host.Host) []check.Finding {
 			"a download you're trying out), it's fine. If you don't recognise it, treat it seriously: malware " +
 			"and crypto-miners usually run from exactly these folders."
 		t.Fix = &check.Fix{Commands: []string{
-			"ps -o pid,user,etime,%cpu,cmd -p $(pgrep -d, -f '^/(tmp|var/tmp|dev/shm)/')   # who started it, how long ago",
+			`for p in /proc/[0-9]*; do e=$(sudo readlink "$p/exe" 2>/dev/null); case "$e" in /tmp/*|/var/tmp/*|/dev/shm/*) echo "${p#/proc/} -> $e";; esac; done   # real program path, which a faked name can't hide`,
+			"sudo ps -o pid,user,etime,%cpu,cmd -p <pid>   # for a pid above: who started it, how long ago",
 			"# yours? stop it, and move real tools to /usr/local/bin. Not yours? follow the steps in: argza explain IOC-0001",
 		}}
 		out = append(out, check.Split(t, tmp, func(s string) string { return "unusual " + s })...)

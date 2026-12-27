@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2
+
+- Signs of attack: argza now reads each process's real program file (`/proc/PID/exe`, which the kernel sets
+  and a process can't forge), so a miner that renames itself after a kernel thread or an ordinary service —
+  while running from `/tmp`, `/var/tmp` or `/dev/shm` — is caught even when its name and command line lie.
+  A binary deleted from a temp folder while still running is flagged too; a normal daemon running its old
+  file after a package upgrade is not. Fires under `sudo argza scan` (the unprivileged 24/7 watcher can't
+  read other users' exe links, so not yet in the service).
+
 ## 0.1.1
 
 - `sudo argza start [--deep]` / `sudo argza stop`: turn 24/7 watching on or off in one command (installs the

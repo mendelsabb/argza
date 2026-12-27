@@ -183,3 +183,47 @@ func TestCronDownloadThenRun(t *testing.T) {
 		}
 	}
 }
+
+// The exe link is kernel-set: it unmasks a miner that spoofed its comm/argv[0], and it must not
+// false-alarm on a normal daemon running a deleted file after an upgrade, or a Go build in /tmp.
+func TestIOCProcExeUnmasksSpoofedName(t *testing.T) {
+	h := fixture(t, map[string]string{
+		"/proc/100/comm":    "nginx\n",
+		"/proc/100/cmdline": "/usr/sbin/nginx\x00",
+		"/proc/101/comm":    "sshd\n",
+		"/proc/101/cmdline": "/usr/sbin/sshd\x00",
+		"/proc/102/comm":    "main\n",
+		"/proc/102/cmdline": "/tmp/go-build123/exe/main\x00",
+		"/proc/103/comm":    "kdevtmpfsi\n",
+		"/proc/103/cmdline": "kdevtmpfsi\x00",
+		"/etc/passwd":       "root:x:0:0::/root:/bin/bash\n",
+	})
+	link := func(pid, target string) {
+		if err := os.Symlink(target, filepath.Join(h.Root, "proc", pid, "exe")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link("100", "/dev/shm/.x/httpd")         // spoofed as nginx; the real binary hides in /dev/shm
+	link("101", "/usr/sbin/sshd (deleted)")  // a daemon still running its old file after a package upgrade
+	link("102", "/tmp/go-build123/exe/main") // a Go build: a developer tool, not malware
+	// pid 103 has no readable exe link (as in an unprivileged run): the name check must still catch it.
+	var crit, warn []string
+	for _, f := range runIOCProc(h) {
+		switch f.Status {
+		case check.Fail:
+			crit = append(crit, f.Subject)
+		case check.Warn:
+			warn = append(warn, f.Subject)
+		}
+	}
+	cs, ws := strings.Join(crit, " ; "), strings.Join(warn, " ; ")
+	if len(crit) != 1 || !strings.Contains(cs, "kdevtmpfsi") {
+		t.Fatalf("critical: got %v, want only kdevtmpfsi", crit)
+	}
+	if len(warn) != 1 || !strings.Contains(ws, "/dev/shm/.x/httpd") {
+		t.Fatalf("warn: got %v, want only the /dev/shm exe", warn)
+	}
+	if strings.Contains(ws+cs, "sshd") || strings.Contains(ws+cs, "go-build") {
+		t.Fatalf("flagged a benign process: warn=%v crit=%v", warn, crit)
+	}
+}
