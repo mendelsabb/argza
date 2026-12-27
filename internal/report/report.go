@@ -27,6 +27,27 @@ type Report struct {
 	Run      map[string]string `json:"run"`
 	Counts   map[string]int    `json:"counts"`
 	Findings []check.Finding   `json:"findings"`
+
+	focus string // "" normal, "security" for the narrowed `argza scan --security` view
+}
+
+// OnlySecurity narrows the report to security findings: the "is this box breached or exposed right now"
+// view (signs of attack, SSH, accounts, firewall, open ports, readable secrets, persistence, updates).
+// Grade, counts and exit code all follow the narrowed set, so a clean security grade means those checks
+// passed, not that the whole machine is healthy.
+func (r Report) OnlySecurity() Report {
+	sec := make([]check.Finding, 0, len(r.Findings))
+	counts := map[string]int{}
+	for _, f := range r.Findings {
+		if f.Category == "security" {
+			sec = append(sec, f)
+			counts[string(f.Status)]++
+		}
+	}
+	r.Findings = sec
+	r.Counts = counts
+	r.focus = "security"
+	return r
 }
 
 func New(h *host.Host, version string, fs []check.Finding) Report {

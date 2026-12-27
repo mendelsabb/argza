@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.3
+
+- `argza scan --security`: a focused view of just the breach and exposure checks (signs of attack, SSH,
+  accounts, firewall, open ports, readable secrets, persistence, updates), with its own grade and exit
+  code - for "is this box safe right now?" without the rest of the health report.
+- Secrets: the readable-secrets check now also catches world-readable crypto wallets and keystores
+  (`wallet.dat`, `*.keystore`, geth `UTC--*` keys, `*.mnemonic` / `*.seed`) and cloud, registry and IaC
+  credentials (`~/.aws/credentials`, `~/.kube/config`, `~/.docker/config.json`, gcloud ADC, `*.kubeconfig`,
+  `.npmrc`, `.pypirc`, `.dockercfg`, `.terraformrc`). Still metadata-only: it checks permissions, never
+  opens the files.
+
 ## 0.1.2
 
 - Signs of attack: argza now reads each process's real program file (`/proc/PID/exe`, which the kernel sets

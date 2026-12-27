@@ -35,7 +35,7 @@ var version = "0.1.0-dev"
 const usage = `argza finds what is most likely to hurt this Linux server, and how to fix it.
 
 Usage:
-  argza scan [--all] [--json|--plain]  scan this machine (read-only, nothing leaves it)
+  argza scan [--all] [--security] [--json|--plain]  scan this machine (read-only, nothing leaves it)
   argza explain <ID>              everything about one finding, ready to paste into a chat
   argza                           a menu (in a terminal)
   sudo argza setup                answer 7 questions so checks fit this server
@@ -71,6 +71,7 @@ func main() {
 	cmd, args := os.Args[1], os.Args[2:]
 	fs := flag.NewFlagSet(cmd, flag.ExitOnError)
 	all := fs.Bool("all", false, "show every finding, including what could not be checked")
+	security := fs.Bool("security", false, "scan: only the breach/exposure checks (the \"is this box safe right now\" view)")
 	asJSON := fs.Bool("json", false, "machine-readable JSON output")
 	plain := fs.Bool("plain", false, "plain text report (no colours or layout), e.g. for email or logs")
 	root := fs.String("root", "/", "filesystem root (for testing images and fixtures)")
@@ -97,6 +98,9 @@ func main() {
 		start := time.Now()
 		r := report.New(h, version, ui.Scan(h))
 		r.Run["duration"] = time.Since(start).Round(10 * time.Millisecond).String()
+		if *security {
+			r = r.OnlySecurity()
+		}
 		switch {
 		case *asJSON:
 			_ = r.JSON(os.Stdout)

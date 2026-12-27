@@ -2,6 +2,7 @@ package checks
 
 import (
 	"io/fs"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -21,7 +22,29 @@ func looksSecret(name string) bool {
 		strings.HasSuffix(name, ".pem") && !strings.Contains(name, "cert") && !strings.Contains(name, "chain") ||
 		strings.HasSuffix(name, ".key") || strings.HasPrefix(name, "ssh_host_") && strings.HasSuffix(name, "_key") ||
 		strings.HasPrefix(name, "id_") && !strings.HasSuffix(name, ".pub") ||
-		name == ".git-credentials" || name == ".pgpass" || name == ".netrc"
+		name == ".git-credentials" || name == ".pgpass" || name == ".netrc" ||
+		// crypto wallets and keystores: a readable one of these on a cloud box is a drained wallet
+		name == "wallet.dat" || strings.HasSuffix(name, ".keystore") || strings.HasSuffix(name, ".mnemonic") ||
+		strings.HasSuffix(name, ".seed") || gethKeystore.MatchString(name) ||
+		// cloud / registry / IaC credentials
+		name == ".npmrc" || name == ".pypirc" || name == ".dockercfg" || name == ".terraformrc"
+}
+
+// gethKeystore matches an Ethereum (geth) keystore file: UTC--<timestamp>--<40 hex address>.
+var gethKeystore = regexp.MustCompile(`^UTC--.*--[0-9a-fA-F]{40}$`)
+
+// secretPath flags files that are only secret because of where they sit: a bare name like "credentials"
+// or "config" is matched only under the tool's own dot-directory, so a random config file isn't flagged.
+func secretPath(p string) bool {
+	for _, suf := range []string{
+		"/.aws/credentials", "/.kube/config", "/.docker/config.json",
+		"/.config/gcloud/application_default_credentials.json",
+	} {
+		if strings.HasSuffix(p, suf) {
+			return true
+		}
+	}
+	return strings.HasSuffix(p, ".kubeconfig")
 }
 
 var skipDirs = map[string]bool{"node_modules": true, ".git": true, "vendor": true, "proc": true, "sys": true,
@@ -33,7 +56,7 @@ func runSecReadable(h *host.Host) []check.Finding {
 	wr := h.WalkReport([]string{"/var/www", "/srv", "/opt", "/home", "/root", "/etc/ssl/private", "/etc/ssh", "/app"}, 5, 50000,
 		func(name string) bool { return skipDirs[name] },
 		func(p string, e fs.DirEntry) {
-			if e.IsDir() || !looksSecret(e.Name()) {
+			if e.IsDir() || !(looksSecret(e.Name()) || secretPath(p)) {
 				return
 			}
 			if st, err := h.Stat(p); err == nil && st.Mode().IsRegular() && st.Mode().Perm()&0o004 != 0 {
@@ -49,9 +72,9 @@ func runSecReadable(h *host.Host) []check.Finding {
 	}
 	sort.Strings(hits)
 	f := secReadable.Base(check.Fail, check.High)
-	f.Why = "Any compromised service or user account can read these: database passwords, API keys, private keys. " +
-		"If one sits under a web root, the whole internet may be able to download it. argza only checked the " +
-		"permissions; it did not open the files."
+	f.Why = "Any compromised service or user account can read these: database passwords, API keys, private keys, " +
+		"crypto wallets, cloud credentials. If one sits under a web root, the whole internet may be able to " +
+		"download it. argza only checked the permissions; it did not open the files."
 	f.Fix = &check.Fix{Commands: []string{"sudo chmod 600 <file>",
 		"# then make sure the app's own user owns it: sudo chown <app-user> <file>",
 		"# if a file was ever web-reachable or committed, rotate the keys inside it"},

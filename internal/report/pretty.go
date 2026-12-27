@@ -127,6 +127,9 @@ func (r Report) Pretty(w io.Writer, st Style, all bool) {
 	if d := r.Run["duration"]; d != "" {
 		head[2] += " in " + d
 	}
+	if r.focus == "security" {
+		head = append(head, "security only")
+	}
 	fmt.Fprintf(w, "\n %s %s\n\n", st.Bold(st.Accent("argza")), st.Dim("· "+strings.Join(nonEmpty(head), " · ")))
 
 	// one entry per check: findings split per item (files, ports, accounts) are shown together
@@ -158,9 +161,13 @@ func (r Report) Pretty(w io.Writer, st Style, all bool) {
 	}
 	fmt.Fprintf(w, "  Server health  %s  %s   %s\n\n", st.Bold(gradeCol(" "+grade+" ")), gradeCol(bar), verdict)
 
-	// the map: one tick per area, three columns
+	// the map: one tick per area, three columns. Skipped in the narrowed security view, where the
+	// ops areas would all read ✔ and wrongly suggest the whole machine was checked.
 	cells := make([]string, 0, len(areas))
 	for i, a := range areas {
+		if r.focus == "security" {
+			break
+		}
 		state := ""
 		for _, f := range r.Findings {
 			if areaOf(f.ID) != i {
@@ -239,6 +246,9 @@ func (r Report) Pretty(w io.Writer, st Style, all bool) {
 				fmt.Fprintf(w, "  %s\n", st.Dim(fmt.Sprintf("  %s %s: %s (%s)", f.ID, f.Status, f.Title, f.Reason)))
 			}
 		}
+	}
+	if r.focus == "security" {
+		fmt.Fprintf(w, "  %s\n", st.Dim("Security checks only (a clean grade here isn't a healthy machine) · full report: argza scan"))
 	}
 	fmt.Fprintf(w, "  %s\n\n", st.Dim("Read-only: argza changed nothing and sent nothing anywhere. The grade counts what was found; it isn't a guarantee."))
 }
