@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.4
+
+- Signs of attack: argza now flags a process whose real program file is an anonymous in-memory file
+  (`memfd:`), the "fileless" trick where malware runs straight from memory with nothing on disk to scan or
+  delete (perfctl, Koske). Container runtimes (runc, containerd, crun) re-exec themselves from a memfd for
+  a moment at container start, so those are skipped to keep busy Docker and Kubernetes hosts quiet. Flagged
+  the same way as a process running from `/tmp`: a warning, not a verdict. Verified against a live memfd
+  process on a test VM.
+- New check IOC-0006 (signs of crypto-mining performance tuning): warns when the kernel's `msr` module has
+  `allow_writes=on` — the CPU-register tuning a RandomX/Monero miner does to run faster, and something an
+  ordinary server almost never enables — with 1 GB hugepages noted as corroboration. CPU overclocking and
+  undervolting tools do the same, so it's a warning with a clear "not running one of those?" prompt, never
+  a false verdict. 1 GB hugepages alone (databases, VMs) never trigger it. Fixture-tested; the `msr` module
+  is x86-only, so the live warning path wasn't exercised on the arm64 test VM.
+
 ## 0.1.3
 
 - `argza scan --security`: a focused view of just the breach and exposure checks (signs of attack, SSH,
