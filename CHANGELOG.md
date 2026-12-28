@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.6
+
+- Fix: the writable-system-file check (FS-0003) now auto-applies like the others. Its findings carried
+  the mode in the subject ("/etc/crontab (0666)"), which left a literal `<file>` in the fix command, so
+  "Fix this now? yes" did nothing. The subject is now the bare path (the mode moved into the summary),
+  the fix fills in the real path, and `argza fix FS-0003` runs `chown root:root` + `chmod go-w` and
+  re-checks. Verified end to end on a test VM (a world-writable /etc/cron.d file, 666 to 644).
+- Clearer interactive prompt for judgment-only findings (UID-0 accounts, SUID binaries, etc.): instead
+  of "Next problem? (Enter = yes, q = stop)", which read like "yes, fix it", argza now says
+  "Nothing to apply here. Press Enter for the next problem (q = stop)" so it's obvious nothing was
+  changed.
+
 ## 0.1.5
 
 - Fix: "Fix this now?" now works for the path-based findings. The secrets check (SEC-0001) and the

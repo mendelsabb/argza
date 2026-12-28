@@ -240,13 +240,15 @@ func runSystemFiles(h *host.Host) []check.Finding {
 		paths = append(paths, h.Glob(g)...)
 	}
 	var hits []string
+	mode := map[string]string{}
 	for _, p := range paths {
 		st, err := h.Stat(p)
 		if err != nil || st.Mode()&fs.ModeSymlink != 0 {
 			continue
 		}
 		if st.Mode().Perm()&0o002 != 0 || (st.Mode().Perm()&0o020 != 0 && !host.RootGroup(st)) {
-			hits = append(hits, fmt.Sprintf("%s (%o)", p, st.Mode().Perm()))
+			hits = append(hits, p)
+			mode[p] = fmt.Sprintf("%o", st.Mode().Perm())
 		}
 	}
 	if len(hits) == 0 {
@@ -257,7 +259,9 @@ func runSystemFiles(h *host.Host) []check.Finding {
 		"can make themselves root."
 	f.Fix = &check.Fix{Commands: []string{"sudo chown root:root <file> && sudo chmod go-w <file>"},
 		Verify: "stat -c '%a %U:%G %n' <file>"}
-	return check.Split(f, hits, func(s string) string { return s + " is writable by non-root users" })
+	return check.FillFix(check.Split(f, hits, func(s string) string {
+		return fmt.Sprintf("%s (mode %s) is writable by non-root users", s, mode[s])
+	}), "<file>")
 }
 
 var nginxRoot = regexp.MustCompile(`^\s*root\s+([^;]+);`)

@@ -410,7 +410,7 @@ func (u UI) Fix(only string) {
 			for _, c := range f.Fix.Commands {
 				fmt.Fprintf(u.Out, "       %s\n", u.St.Cyan(c))
 			}
-			if strings.ToLower(u.ask("\n     Next problem? (Enter = yes, q = stop)", "")) == "q" {
+			if strings.ToLower(u.ask("\n     Nothing to apply here. Press Enter for the next problem (q = stop)", "")) == "q" {
 				return
 			}
 			continue
