@@ -406,7 +406,7 @@ func (u UI) Fix(only string) {
 			continue
 		}
 		if f.Fix.Investigate {
-			fmt.Fprintf(u.Out, "\n     %s\n", u.St.Yellow("This one needs your judgment, so argza won't change anything. To look into it:"))
+			fmt.Fprintf(u.Out, "\n     %s\n", u.St.Yellow("argza won't change this one for you. What to do:"))
 			for _, c := range f.Fix.Commands {
 				fmt.Fprintf(u.Out, "       %s\n", u.St.Cyan(c))
 			}

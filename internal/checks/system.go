@@ -70,7 +70,14 @@ func runDNS(h *host.Host) []check.Finding {
 		f := dnsConf.Base(check.Fail, check.High)
 		f.Summary = "/etc/resolv.conf is missing"
 		f.Why = "Without DNS the server can't resolve any name: updates, certificate renewals, APIs and email all fail."
-		f.Fix = &check.Fix{Commands: []string{"ls -l /etc/resolv.conf", "resolvectl status   # on systemd-resolved systems"}}
+		f.Fix = &check.Fix{Investigate: true, Commands: []string{
+			"# /etc/resolv.conf is gone, so nothing can look up names.",
+			"ls -l /etc/resolv.conf   # confirm it's missing",
+			"# on systemd-resolved systems, restart it to regenerate the file:",
+			"sudo systemctl restart systemd-resolved",
+			"# or set one by hand:  echo 'nameserver 1.1.1.1' | sudo tee /etc/resolv.conf",
+			"# then re-run 'sudo argza scan' to confirm",
+		}}
 		return []check.Finding{f}
 	}
 	lines, err := h.SystemLines("/etc/resolv.conf")
@@ -79,9 +86,12 @@ func runDNS(h *host.Host) []check.Finding {
 			f := dnsConf.Base(check.Fail, check.High)
 			f.Summary = "/etc/resolv.conf is a symlink to a file that doesn't exist"
 			f.Why = "Without DNS the server can't resolve any name: updates, certificate renewals, APIs and email all fail."
-			f.Fix = &check.Fix{Commands: []string{
-				"ls -l /etc/resolv.conf",
-				"sudo systemctl restart systemd-resolved   # if the link points to /run/systemd/resolve/",
+			f.Fix = &check.Fix{Investigate: true, Commands: []string{
+				"# /etc/resolv.conf points at a file that isn't there, so names can't resolve.",
+				"ls -l /etc/resolv.conf   # see where it points",
+				"# if it points into /run/systemd/resolve/, restart systemd-resolved to recreate the target:",
+				"sudo systemctl restart systemd-resolved",
+				"# then re-run 'sudo argza scan' to confirm",
 			}, Verify: "getent hosts deb.debian.org"}
 			return []check.Finding{f}
 		}
@@ -95,8 +105,14 @@ func runDNS(h *host.Host) []check.Finding {
 	f := dnsConf.Base(check.Fail, check.High)
 	f.Summary = "/etc/resolv.conf has no nameserver line"
 	f.Why = "Without DNS the server can't resolve any name: updates, certificate renewals, APIs and email all fail."
-	f.Fix = &check.Fix{Commands: []string{"resolvectl status", "# set DNS= in /etc/systemd/resolved.conf.d/dns.conf, or your network config"},
-		Verify: "getent hosts deb.debian.org"}
+	f.Fix = &check.Fix{Investigate: true, Commands: []string{
+		"# /etc/resolv.conf has no 'nameserver' line, so names can't resolve.",
+		"# set a DNS server. On systemd-resolved systems:",
+		"#   printf '[Resolve]\\nDNS=1.1.1.1\\n' | sudo tee /etc/systemd/resolved.conf.d/dns.conf",
+		"#   sudo systemctl restart systemd-resolved",
+		"# or add a line 'nameserver 1.1.1.1' to /etc/resolv.conf (or your network config).",
+		"# then re-run 'sudo argza scan' to confirm",
+	}, Verify: "getent hosts deb.debian.org"}
 	return []check.Finding{f}
 }
 
@@ -139,9 +155,11 @@ func runDockerGroup(h *host.Host) []check.Finding {
 			x := dockGroup.Base(check.Warn, check.Low)
 			x.Why = "Anyone who can talk to Docker can start a container that mounts / and become root. That's fine for " +
 				"you, but every account or app in this group is a root account if it's compromised."
-			x.Fix = &check.Fix{Commands: []string{"sudo gpasswd -d <user> docker   # for accounts that don't need it",
+			x.Fix = &check.Fix{Investigate: true, Commands: []string{"sudo gpasswd -d <user> docker   # for accounts that don't need it",
 				"# or use rootless Docker / Podman"}}
-			return check.Split(x, users, func(u string) string { return u + " is in the docker group (root-equivalent)" })
+			return check.FillFixSubject(
+				check.Split(x, users, func(u string) string { return u + " is in the docker group (root-equivalent)" }),
+				"<user>")
 		}
 	}
 	return []check.Finding{dockGroup.Ok("no users in the docker group")}

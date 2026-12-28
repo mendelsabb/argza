@@ -136,10 +136,25 @@ func Split(f Finding, subjects []string, summary func(subject string) string) []
 // only where the Subject is exactly the thing the fix acts on (a file or folder path). Findings share a
 // Fix pointer after Split, so this copies the Fix before editing it. If the Subject is sensitive, the
 // report layer still redacts it in the shown command, which makes it non-runnable (safe by design).
+// FillFix replaces placeholder with each finding's Subject in its fix commands,
+// verify and undo, but only when the Subject is a path (contains "/"). Use it for
+// fixes whose placeholder stands for a file or folder, so a username or other
+// non-path subject is never pasted into a path-shaped command by mistake.
 func FillFix(findings []Finding, placeholder string) []Finding {
+	return fillFix(findings, placeholder, func(s string) bool { return strings.Contains(s, "/") })
+}
+
+// FillFixSubject is FillFix without the path guard: it fills the placeholder from
+// the Subject for every finding that has one. Use it when the placeholder is the
+// subject itself (a user, a container, a group) rather than a path.
+func FillFixSubject(findings []Finding, placeholder string) []Finding {
+	return fillFix(findings, placeholder, func(string) bool { return true })
+}
+
+func fillFix(findings []Finding, placeholder string, want func(string) bool) []Finding {
 	for i := range findings {
 		f := &findings[i]
-		if f.Fix == nil || f.Subject == "" || !strings.Contains(f.Subject, "/") {
+		if f.Fix == nil || f.Subject == "" || !want(f.Subject) {
 			continue
 		}
 		fx := *f.Fix

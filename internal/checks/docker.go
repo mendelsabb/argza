@@ -49,16 +49,36 @@ func runDockLogs(h *host.Host) []check.Finding {
 	f.Evidence = map[string]string{"log-driver": driver, "max-size": "none"}
 	f.Why = "By default Docker never rotates container logs. A chatty container slowly fills the disk until " +
 		"everything on the server fails at once."
-	f.Fix = &check.Fix{
-		Commands: []string{
-			`# merge into /etc/docker/daemon.json (keep any settings already there):`,
-			`#   {"log-driver": "local"}   or   {"log-opts": {"max-size": "10m", "max-file": "3"}}`,
-			"sudo systemctl restart docker",
-			"# existing containers keep their old log settings: re-create them (docker compose up -d --force-recreate)",
-		},
-		Verify: `docker info --format '{{.LoggingDriver}}' && sudo du -sh /var/lib/docker/containers`,
-		Undo:   "restore the previous daemon.json and restart docker",
-	}
+	// Marked Investigate: the real change is an edit to daemon.json, which argza won't do for you
+	// (a broken daemon.json stops Docker from starting). Restarting alone wouldn't fix it, so we don't
+	// offer a "Fix this now?" that can't finish; we give the exact edit instead.
+	f.Fix = &check.Fix{Investigate: true, Commands: dockerLogSteps(err == nil),
+		Verify: `docker info --format '{{.LoggingDriver}}'`,
+		Undo:   "restore the previous daemon.json and restart docker"}
 	f.References = []string{"https://docs.docker.com/engine/logging/configure/"}
 	return []check.Finding{f}
+}
+
+// dockerLogSteps gives plain, concrete steps to turn on log rotation. The edit differs depending on
+// whether /etc/docker/daemon.json already exists, so the reader isn't left guessing.
+func dockerLogSteps(haveFile bool) []string {
+	tail := []string{
+		"sudo systemctl restart docker",
+		"# containers started before this keep their old setting, so recreate them:",
+		"#   docker compose up -d --force-recreate   (or: docker rm -f <name>, then run it again)",
+		"# then re-run 'sudo argza scan' to confirm",
+	}
+	if haveFile {
+		return append([]string{
+			"# add a log limit to your existing /etc/docker/daemon.json.",
+			`# inside the top-level { }, add this line (keep everything already there):`,
+			`#     "log-driver": "local"`,
+			`# the "local" driver keeps logs small and rotates them for you. Then restart Docker:`,
+		}, tail...)
+	}
+	return append([]string{
+		"# Docker has no log limit. Create /etc/docker/daemon.json with exactly this:",
+		`#     {"log-driver": "local"}`,
+		`# the "local" driver keeps logs small and rotates them for you. Then restart Docker:`,
+	}, tail...)
 }

@@ -2,6 +2,7 @@ package checks
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net"
 	"sort"
@@ -11,6 +12,59 @@ import (
 	"github.com/mendelsabb/argza/internal/check"
 	"github.com/mendelsabb/argza/internal/host"
 )
+
+// dockerAPIFix returns plain, concrete steps to close the Docker TCP API. When argza
+// can read it, the steps name the exact file that opens the port (the "hosts" setting
+// in daemon.json, or a -H tcp:// on the dockerd service line) instead of making the
+// reader hunt for it. It never edits those files itself: a bad daemon.json or unit
+// stops Docker from starting, so the change is the operator's to make and check.
+func dockerAPIFix(h *host.Host) []string {
+	confirm := "# then re-run 'sudo argza scan' to confirm it's closed"
+	if b, err := h.ReadFile("/etc/docker/daemon.json"); err == nil {
+		var cfg struct {
+			Hosts []string `json:"hosts"`
+		}
+		if json.Unmarshal(b, &cfg) == nil {
+			for _, bind := range cfg.Hosts {
+				if strings.Contains(bind, "tcp://") {
+					return []string{
+						`# the API is opened by the "hosts" setting in /etc/docker/daemon.json`,
+						`# delete the "tcp://..." entry from that list (keep "unix:///var/run/docker.sock"), then:`,
+						"sudo systemctl restart docker",
+						confirm,
+					}
+				}
+			}
+		}
+	}
+	units := []string{"/etc/systemd/system/docker.service", "/usr/lib/systemd/system/docker.service", "/lib/systemd/system/docker.service"}
+	units = append(units, h.Glob("/etc/systemd/system/docker.service.d/*.conf")...)
+	for _, u := range units {
+		lines, err := h.SystemLines(u)
+		if err != nil {
+			continue
+		}
+		for _, ln := range lines {
+			if strings.Contains(ln, "ExecStart") && strings.Contains(ln, "tcp://") {
+				return []string{
+					"# the API is opened here: " + u,
+					"#   (a dockerd line with  -H tcp://0.0.0.0:2375  on it)",
+					"# delete the  -H tcp://...  part from that line, then:",
+					"sudo systemctl daemon-reload && sudo systemctl restart docker",
+					confirm,
+				}
+			}
+		}
+	}
+	return []string{
+		"# find where the TCP port is set, in one of these two places:",
+		`#   1. the "hosts" list in /etc/docker/daemon.json (an entry starting tcp://)`,
+		"#   2. a  -H tcp://  on the dockerd line:  run  systemctl cat docker",
+		"# remove it there, then:",
+		"sudo systemctl daemon-reload && sudo systemctl restart docker",
+		confirm,
+	}
+}
 
 var netDB = check.Check{ID: "NET-0001", Title: "Database or internal service reachable from the network", Category: "security"}
 var netDocker = check.Check{ID: "NET-0002", Title: "Docker API open on the network", Category: "security"}
@@ -213,11 +267,8 @@ func runNetDocker(h *host.Host) []check.Finding {
 			f.Evidence = map[string]string{"port": strconv.Itoa(l.port), "bind": l.ip.String()}
 			f.Why = "Anyone who reaches the Docker API can start a container that mounts / and owns the whole host. " +
 				"Attackers mass-scan for port 2375."
-			f.Fix = &check.Fix{Commands: []string{
-				`# remove "hosts" with tcp:// from /etc/docker/daemon.json and any -H tcp:// in the docker service, then:`,
-				"sudo systemctl restart docker",
-				"# for remote access use SSH instead: DOCKER_HOST=ssh://user@server docker ps",
-			}, Verify: "ss -tln | grep -E ':237[56]' || echo closed"}
+			f.Fix = &check.Fix{Investigate: true, Commands: dockerAPIFix(h),
+				Verify: "ss -tln | grep -E ':237[56]' || echo closed"}
 			return []check.Finding{f}
 		}
 	}

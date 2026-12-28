@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.7
+
+Clarity pass, so a developer (not just a sysadmin) can act on what argza finds.
+
+- argza no longer offers "Fix this now?" for problems it can't actually finish. Several fixes (Docker API
+  exposed, Docker log rotation, broken DNS) really need a config-file edit; argza used to run a lone
+  `systemctl restart` that changed nothing, then report "still open", which read like the tool or the user
+  had failed. These are now honest guidance that names the exact file to edit and ends with
+  "re-run sudo argza scan to confirm":
+  - NET-0002 (Docker API open) now names the file that opens the port (daemon.json `hosts`, or the
+    `-H tcp://` on the dockerd service line) and the exact part to delete.
+  - DOCK-0001 (no log rotation) gives the exact daemon.json to write, tailored to whether the file exists,
+    plus the recreate-containers step.
+  - DNS-0001 (broken DNS) gives concrete steps instead of a diagnostic that can't fix anything.
+- DOCK-0002 (user in the docker group) now shows the real username (`sudo gpasswd -d alice docker`)
+  instead of a `<user>` placeholder, and is marked judgment-only so argza never removes someone from a
+  group for you.
+- The guidance prompt reads "argza won't change this one for you. What to do:" instead of
+  "This one needs your judgment", which only fit some of these.
+
 ## 0.1.6
 
 - Fix: the writable-system-file check (FS-0003) now auto-applies like the others. Its findings carried

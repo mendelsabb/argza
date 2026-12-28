@@ -40,3 +40,19 @@ func TestFillFixSkipsNonPathSubject(t *testing.T) {
 		t.Fatalf("non-path subject should not be substituted: %q", fs[0].Fix.Commands[0])
 	}
 }
+
+func TestFillFixSubjectFillsNonPath(t *testing.T) {
+	// FillFixSubject fills any subject, including a username (DOCK-0002)
+	base := Finding{ID: "DOCK-0002", Fix: &Fix{Commands: []string{"sudo gpasswd -d <user> docker", "# note"}}}
+	fs := Split(base, []string{"appuser", "deploy"}, func(s string) string { return s })
+	fs = FillFixSubject(fs, "<user>")
+	if got := fs[0].Fix.Commands[0]; got != "sudo gpasswd -d appuser docker" {
+		t.Fatalf("subject not filled: %q", got)
+	}
+	if got := fs[1].Fix.Commands[0]; got != "sudo gpasswd -d deploy docker" {
+		t.Fatalf("second subject not filled: %q", got)
+	}
+	if base.Fix.Commands[0] != "sudo gpasswd -d <user> docker" {
+		t.Fatalf("base Fix mutated: %q", base.Fix.Commands[0])
+	}
+}
