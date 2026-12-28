@@ -450,6 +450,12 @@ func (u UI) Fix(only string) {
 		}
 		for _, c := range f.Fix.Commands {
 			if !runnable(c) {
+				// A "# ..." line is guidance (e.g. "also rotate the keys"), not a step argza was going to
+				// run, so show it as a note and don't count it as a skipped step that leaves the fix partial.
+				if strings.HasPrefix(strings.TrimSpace(c), "#") {
+					fmt.Fprintf(u.Out, "     %s %s\n", u.St.Dim("note:"), u.St.Dim(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(c), "#"))))
+					continue
+				}
 				skipped++
 				fmt.Fprintf(u.Out, "     %s %s\n", u.St.Dim("do this yourself:"), u.St.Cyan(c))
 				continue

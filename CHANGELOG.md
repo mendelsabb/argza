@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.5
+
+- Fix: "Fix this now?" now works for the path-based findings. The secrets check (SEC-0001) and the
+  world-writable system-config check shipped their fix commands with a literal `<file>`/`<folder>`
+  placeholder, which argza refuses to run (an unfilled placeholder is never executed), so answering
+  "yes" quietly did nothing and left the finding open. argza now fills in the real path the check
+  already found before offering the fix, so `sudo argza fix SEC-0001` (or the interactive menu) runs
+  `chmod 600 /real/path/.env`, re-checks, and reports "fixed". Verified end to end on a test VM.
+- A fix whose only remaining lines are guidance (comments) now reports "fixed" instead of "partly
+  done": a non-runnable `#` note is shown as a note and no longer counts as a skipped step.
+
 ## 0.1.4
 
 - Signs of attack: argza now flags a process whose real program file is an anonymous in-memory file

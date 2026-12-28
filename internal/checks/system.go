@@ -173,7 +173,7 @@ func runWorldWritable(h *host.Host) []check.Finding {
 	f.Fix = &check.Fix{Commands: []string{"sudo chmod 750 <folder>",
 		"# then give the folder to the one user that needs to write it: sudo chown -R <app-user>:<group> <folder>"},
 		Verify: "stat -c '%a %U %n' <folder>   # expect 750 or 755", Undo: "sudo chmod 777 <folder>"}
-	return withBlindSpots(fsWorld, check.Split(f, hits, func(p string) string { return p + " is writable by every user" }), wr.Denied, complete)
+	return withBlindSpots(fsWorld, check.FillFix(check.Split(f, hits, func(p string) string { return p + " is writable by every user" }), "<folder>"), wr.Denied, complete)
 }
 func runLogSize(h *host.Host) []check.Finding {
 	var total int64

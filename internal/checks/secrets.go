@@ -79,5 +79,5 @@ func runSecReadable(h *host.Host) []check.Finding {
 		"# then make sure the app's own user owns it: sudo chown <app-user> <file>",
 		"# if a file was ever web-reachable or committed, rotate the keys inside it"},
 		Verify: "stat -c '%a %U %n' <file>   # expect 600 or 640", Undo: "sudo chmod 644 <file>"}
-	return withBlindSpots(secReadable, check.Split(f, hits, func(p string) string { return p + " can be read by any user on this server" }), wr.Denied, complete)
+	return withBlindSpots(secReadable, check.FillFix(check.Split(f, hits, func(p string) string { return p + " can be read by any user on this server" }), "<file>"), wr.Denied, complete)
 }

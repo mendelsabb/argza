@@ -3,6 +3,7 @@ package check
 
 import (
 	"sort"
+	"strings"
 
 	"github.com/mendelsabb/argza/internal/host"
 )
@@ -128,6 +129,29 @@ func Split(f Finding, subjects []string, summary func(subject string) string) []
 		out = append(out, x)
 	}
 	return out
+}
+
+// FillFix gives each finding its own Fix with the placeholder (e.g. "<file>", "<folder>") replaced by
+// the finding's Subject, so an auto-fix runs on the real path instead of a literal placeholder. Use it
+// only where the Subject is exactly the thing the fix acts on (a file or folder path). Findings share a
+// Fix pointer after Split, so this copies the Fix before editing it. If the Subject is sensitive, the
+// report layer still redacts it in the shown command, which makes it non-runnable (safe by design).
+func FillFix(findings []Finding, placeholder string) []Finding {
+	for i := range findings {
+		f := &findings[i]
+		if f.Fix == nil || f.Subject == "" || !strings.Contains(f.Subject, "/") {
+			continue
+		}
+		fx := *f.Fix
+		fx.Commands = append([]string(nil), f.Fix.Commands...)
+		for j := range fx.Commands {
+			fx.Commands[j] = strings.ReplaceAll(fx.Commands[j], placeholder, f.Subject)
+		}
+		fx.Verify = strings.ReplaceAll(fx.Verify, placeholder, f.Subject)
+		fx.Undo = strings.ReplaceAll(fx.Undo, placeholder, f.Subject)
+		f.Fix = &fx
+	}
+	return findings
 }
 
 // RunAll runs every check; a panicking check becomes "unknown", never a crash.
