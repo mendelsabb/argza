@@ -247,7 +247,11 @@ func Explain(w io.Writer, f check.Finding) {
 		if f.Fix.Warning != "" {
 			fmt.Fprintf(w, "Before you start: %s\n", f.Fix.Warning)
 		}
-		fmt.Fprintln(w, "Fix:")
+		if f.Fix.Investigate {
+			fmt.Fprintln(w, "Look into it:")
+		} else {
+			fmt.Fprintln(w, "Fix:")
+		}
 		for _, c := range f.Fix.Commands {
 			fmt.Fprintf(w, "  %s\n", c)
 		}

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.8
+
+- The "new login from a new address" (AUTH-0001) and "new account created" (USR-0003) alerts point you to
+  `argza explain <ID>` for the details — but that used to print only "skipped", a dead end. It now gives a
+  real explanation: what the background watcher does, why a new login or account is worth a look, and the
+  exact steps to check who it was (with the destructive ones, pkill/userdel, shown as clearly-labelled
+  "only if it wasn't you" guidance, never run for you). Both are marked judgment-only.
+- `argza explain` now heads a judgment-only finding's steps with "How to look into it" instead of
+  "How to fix it", matching the fact that argza won't change those for you.
+
 ## 0.1.7
 
 Clarity pass, so a developer (not just a sysadmin) can act on what argza finds.

@@ -271,7 +271,11 @@ func PrettyExplain(w io.Writer, st Style, f check.Finding) {
 		if f.Fix.Warning != "" {
 			fmt.Fprintf(w, "\n  %s %s\n", st.Yellow("⚠ Before you start:"), f.Fix.Warning)
 		}
-		fmt.Fprintf(w, "\n  %s\n", st.Bold("How to fix it"))
+		fixHeader := "How to fix it"
+		if f.Fix.Investigate {
+			fixHeader = "How to look into it"
+		}
+		fmt.Fprintf(w, "\n  %s\n", st.Bold(fixHeader))
 		for _, c := range f.Fix.Commands {
 			fmt.Fprintf(w, "    %s\n", st.Cyan(c))
 		}

@@ -125,21 +125,52 @@ func stateReadable() (bool, string) {
 
 func loginKey(s session) string { return s.User + "|" + s.Host }
 
+// loginSkip / newUserSkip return the skipped finding with a full explanation attached, so that
+// `argza explain AUTH-0001` / `USR-0003` — which an alert points a developer to — teaches what the
+// watch does and how to react, instead of a bare "skipped" line. The scan one-liner uses only Reason,
+// so this adds nothing there.
+func loginSkip(reason string) check.Finding {
+	f := authLogin.Skip(reason)
+	f.Summary = "This runs in the background watcher, not a one-off scan. The watcher learns the addresses you log in from and alerts you only when a login comes from a new one."
+	f.Why = "A login from an address argza hasn't seen is usually you or a teammate on a new network — but it is also exactly what a stolen SSH key or a guessed password looks like, so each new one is worth a glance."
+	f.Fix = &check.Fix{Investigate: true, Commands: []string{
+		"who -a; last -n 20   # who is logged in now, and recent logins",
+		"# if a login wasn't you or your team, end it and close the way in:",
+		"#   sudo pkill -KILL -t <tty>   (the tty shown by 'who')",
+		"#   remove unknown keys from ~/.ssh/authorized_keys, then change passwords",
+		"sudo argza start   # turn the watcher on so new logins alert you",
+	}}
+	return f
+}
+
+func newUserSkip(reason string) check.Finding {
+	f := usrNew.Skip(reason)
+	f.Summary = "This runs in the background watcher, not a one-off scan. The watcher remembers the accounts that exist and alerts you when a new one appears."
+	f.Why = "Installing a package or adding a teammate creates accounts, which is normal — but attackers also add an account to get back in later, so every new one deserves a look."
+	f.Fix = &check.Fix{Investigate: true, Commands: []string{
+		"id <name>; sudo grep -h <name> /var/log/auth.log* /var/log/secure* 2>/dev/null | tail   # who created it, when",
+		"# if nobody on your team created it, remove it:",
+		"#   sudo userdel -r <name>",
+		"sudo argza start   # turn the watcher on so new accounts alert you",
+	}}
+	return f
+}
+
 func runLogins(h *host.Host) []check.Finding {
 	mode := profile.Load(h).LoginAlerts
 	if mode == "off" {
-		return []check.Finding{authLogin.Skip("login alerts are off (login_alerts = off in profile.conf)")}
+		return []check.Finding{loginSkip("login alerts are off (login_alerts = off in profile.conf)")}
 	}
 	if ok, why := stateReadable(); !ok {
-		return []check.Finding{authLogin.Skip(why)}
+		return []check.Finding{loginSkip(why)}
 	}
 	b, err := h.ReadFile("/run/utmp")
 	if err != nil {
-		return []check.Finding{authLogin.Skip("no login records on this system (/run/utmp)")}
+		return []check.Finding{loginSkip("no login records on this system (/run/utmp)")}
 	}
 	known, err := readKnown("known-logins")
 	if errors.Is(err, fs.ErrPermission) {
-		return []check.Finding{authLogin.Skip("needs sudo to read the addresses the watcher already knows")}
+		return []check.Finding{loginSkip("needs sudo to read the addresses the watcher already knows")}
 	}
 	var out []check.Finding
 	for _, s := range parseUtmp(b) {
@@ -161,7 +192,7 @@ func runLogins(h *host.Host) []check.Finding {
 		f.Evidence = map[string]string{"user": s.User, "from": s.Host, "terminal": s.Line}
 		f.Why = "If this was you (or someone on your team), there's nothing to do: argza won't alert again for " +
 			"this person and address. If it wasn't, someone has a password or SSH key that works on this server."
-		f.Fix = &check.Fix{Commands: []string{
+		f.Fix = &check.Fix{Investigate: true, Commands: []string{
 			"who -a; last -n 20   # who is on now, and recent logins",
 			"sudo pkill -KILL -t " + q(s.Line) + "   # only if it's NOT you: ends that session",
 			"# not you? remove unknown keys from ~/.ssh/authorized_keys, change passwords, and read: argza explain SSH-0001",
@@ -220,7 +251,7 @@ func canLogin(a account) bool {
 
 func runNewUsers(h *host.Host) []check.Finding {
 	if ok, why := stateReadable(); !ok {
-		return []check.Finding{usrNew.Skip(why)}
+		return []check.Finding{newUserSkip(why)}
 	}
 	as, err := accounts(h)
 	if err != nil {
@@ -228,7 +259,7 @@ func runNewUsers(h *host.Host) []check.Finding {
 	}
 	known, err := readKnown("known-users")
 	if errors.Is(err, fs.ErrPermission) {
-		return []check.Finding{usrNew.Skip("needs sudo to read the accounts the watcher already knows")}
+		return []check.Finding{newUserSkip("needs sudo to read the accounts the watcher already knows")}
 	}
 	if err != nil {
 		return []check.Finding{usrNew.Ok("recording the accounts that exist now; new ones will be reported")}
@@ -250,7 +281,7 @@ func runNewUsers(h *host.Host) []check.Finding {
 		f.Evidence = map[string]string{"uid": fmt.Sprint(a.UID), "shell": a.Shell}
 		f.Why = "Installing a package or adding a teammate creates accounts, and that's fine. Attackers also add " +
 			"an account so they can come back later, so every new one deserves a look."
-		f.Fix = &check.Fix{Commands: []string{
+		f.Fix = &check.Fix{Investigate: true, Commands: []string{
 			"id " + q(a.Name) + "; sudo grep -h " + q(a.Name) + " /var/log/auth.log* /var/log/secure* 2>/dev/null | tail   # who created it, when",
 			"sudo userdel -r " + q(a.Name) + "   # only if nobody on your team created it",
 		}}
