@@ -204,8 +204,18 @@ func (r Report) Pretty(w io.Writer, st Style, all bool) {
 	if all || len(probs) < limit {
 		limit = len(probs)
 	}
+	anyAutoFix, anyGuide := false, false
 	for i, f := range probs[:limit] {
-		fmt.Fprintf(w, "\n  %s  %s  %s  %s\n", st.Bold(fmt.Sprint(i+1)), st.Sev(f.Severity), st.Bold(f.Title), st.Dim(f.ID))
+		tag := ""
+		switch {
+		case f.Fix != nil && f.Fix.CanApply():
+			tag = "  " + st.Dim("[auto-fix]")
+			anyAutoFix = true
+		case f.Fix != nil:
+			tag = "  " + st.Dim("[guide]")
+			anyGuide = true
+		}
+		fmt.Fprintf(w, "\n  %s  %s  %s  %s%s\n", st.Bold(fmt.Sprint(i+1)), st.Sev(f.Severity), st.Bold(f.Title), st.Dim(f.ID), tag)
 		sums := items[f.ID]
 		for j, s := range sums {
 			if j == 5 {
@@ -226,10 +236,26 @@ func (r Report) Pretty(w io.Writer, st Style, all bool) {
 				fmt.Fprintf(w, "       %s\n", st.Cyan(c))
 			}
 		}
-		fmt.Fprintf(w, "     %s %s\n", st.Dim("→"), st.Cyan("argza explain "+f.ID))
+		// Auto-fixable problems point straight at the verb that fixes them; first-time users read
+		// "explain" as "more reading", not "a solution". Guide/manual ones still point at explain.
+		verb := "argza explain " + f.ID
+		if f.Fix != nil && f.Fix.CanApply() {
+			verb = "argza fix " + f.ID
+		}
+		fmt.Fprintf(w, "     %s %s\n", st.Dim("→"), st.Cyan(verb))
 	}
 	if len(probs) > limit {
 		fmt.Fprintf(w, "\n  %s\n", st.Dim(fmt.Sprintf("… %d more: argza scan --all", len(probs)-limit)))
+	}
+	if anyAutoFix || anyGuide {
+		legend := []string{}
+		if anyAutoFix {
+			legend = append(legend, "[auto-fix] argza can apply after your yes")
+		}
+		if anyGuide {
+			legend = append(legend, "[guide] argza shows the steps, you run them")
+		}
+		fmt.Fprintf(w, "\n  %s\n", st.Dim(strings.Join(legend, "   ·   ")))
 	}
 
 	fmt.Fprintln(w)

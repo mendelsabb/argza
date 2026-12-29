@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.9
+
+A pass on trust and clarity of the fix flow and scan output:
+
+- **"Fixed" now means verified.** After a fix runs, argza re-checks and says so — `✔ fixed — re-checked,
+  it passes now.` When the check passes but follow-up notes remain (chown the file, rotate the keys), it
+  no longer claims a bare "fixed": `✔ this check passes now. N note(s) above are follow-ups argza can't
+  do or verify — do those too.`
+- **One prompt, not two.** A guided fix used to ask "Fix this now?" and then "Run it?", so a single `y`
+  ran only the first and left the fix skipped. argza now shows the command(s) first and asks once (single
+  step: `Run it?`; several steps: `Run them? yes / step / n / q`). Still command-first, still one yes.
+- **The scan says what argza can do about each problem:** every finding is tagged `[auto-fix]` (argza can
+  apply it after your yes) or `[guide]` (it shows the steps, you run them), with a one-line legend, and
+  auto-fixable problems point straight at `argza fix <ID>` instead of `argza explain`.
+- **Plain-language pass** on some jargon: the Docker API finding no longer prints `:::2375` (easily read
+  as a typo) but "port 2375, bound to all network interfaces"; UID 0, "service account", "login shell"
+  and `nologin` are now explained in plain words.
+- **Install, for people who don't pipe scripts into a shell:** the site and README now give equal billing
+  to reading the script first and to the signed `.deb`/`.rpm` + checksums on the releases page, and say
+  plainly that the one-liner only adds argza's signed apt/dnf repo (so your package manager verifies updates).
+
 ## 0.1.8
 
 - The "new login from a new address" (AUTH-0001) and "new account created" (USR-0003) alerts point you to

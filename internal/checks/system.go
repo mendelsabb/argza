@@ -132,7 +132,8 @@ func runUID0(h *host.Host) []check.Finding {
 		return []check.Finding{usrRoot.Ok("only root has UID 0")}
 	}
 	f := usrRoot.Base(check.Fail, check.Critical)
-	f.Why = "Any account with UID 0 is root under another name. Attackers add one to keep access after a break-in."
+	f.Why = "Every Linux account has a number (its UID); UID 0 is root, the all-powerful administrator. A second " +
+		"account with UID 0 is root under another name. Attackers add one to keep access after a break-in."
 	f.Fix = &check.Fix{Commands: []string{
 		"grep ':0:' /etc/passwd",
 		"# if you didn't create it: treat the server as compromised (rotate secrets, rebuild); otherwise give it a normal UID with usermod -u",

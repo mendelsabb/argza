@@ -44,6 +44,29 @@ type Fix struct {
 	Investigate bool `json:"investigate,omitempty"`
 }
 
+// Runnable reports whether a fix command line is one argza can execute itself: a real command, not a
+// "# ..." note, and with no "<placeholder>" or "[REDACTED" that a person must fill in by hand first.
+func Runnable(c string) bool {
+	c = strings.TrimSpace(c)
+	return c != "" && !strings.HasPrefix(c, "#") && !strings.Contains(c, "<") && !strings.Contains(c, "[REDACTED")
+}
+
+// CanApply reports whether argza can apply this fix itself (after a yes), as opposed to only showing
+// guidance the person has to carry out. A nil fix, an Investigate fix, or one with no runnable command
+// is guide-only. The scan list and the fix flow both use this so the [auto-fix]/[guide] label a user
+// sees matches what actually happens when they run `argza fix`.
+func (f *Fix) CanApply() bool {
+	if f == nil || f.Investigate {
+		return false
+	}
+	for _, c := range f.Commands {
+		if Runnable(c) {
+			return true
+		}
+	}
+	return false
+}
+
 // Finding is one result of one check. Evidence holds only values the check chose to expose; host-made
 // strings (paths, unit names) go in UntrustedHostText so AI consumers can treat them as data.
 type Finding struct {

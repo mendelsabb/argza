@@ -21,14 +21,18 @@ watching 24/7 with alerts to your phone (ntfy), Slack, Discord, Telegram or any 
 
 Ubuntu, Debian, RHEL, Rocky, Alma, Fedora and Amazon Linux, on amd64 and arm64.
 
+**Rather not pipe a script into a shell?** You don't have to:
+- **Read it first:** `curl -fsSL https://argza.com/install -o install.sh && less install.sh && sh install.sh`.
+- **Install from signed packages:** the `.deb`/`.rpm` and their SHA-256 checksums are on the
+  [releases page](https://github.com/mendelsabb/argza/releases/latest) — download, verify, `apt`/`dnf install`.
+The script itself only adds argza's **signed** apt/dnf repository (it refuses any key that doesn't match the
+fingerprint pinned inside the released script), so from then on your package manager verifies every update.
+
 **What the installer does:** on Ubuntu/Debian it adds a signed apt repository, on RHEL-family systems a signed
 dnf repository, so updates come with `apt upgrade` / `dnf upgrade`. It trusts only the signing key whose
 fingerprint is pinned inside the released script (see [SECURITY.md](SECURITY.md)). Elsewhere it downloads the
 static binary and checks its SHA-256. Nothing is enabled or started by installing, and nothing leaves the
 server until you choose where alerts go.
-
-Prefer to read it first? `curl -fsSL https://argza.com/install -o install.sh && less install.sh && sh install.sh`.
-Packages and checksums are also on the [releases page](https://github.com/mendelsabb/argza/releases).
 
 Remove it any time with `sudo argza uninstall` (add `--purge` to delete its settings and history too).
 

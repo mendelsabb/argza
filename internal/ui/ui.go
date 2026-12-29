@@ -371,12 +371,9 @@ func (u UI) Changes(since string) {
 }
 
 // runnable reports whether a fix command can be run as is: no placeholders to fill in, not a comment.
-func runnable(c string) bool {
-	c = strings.TrimSpace(c)
-	// "[REDACTED" means part of the real command was hidden from the report: running the hidden-out version
-	// would act on the wrong thing, so a person has to do it from the full details.
-	return c != "" && !strings.HasPrefix(c, "#") && !strings.Contains(c, "<") && !strings.Contains(c, "[REDACTED")
-}
+// runnable is check.Runnable; kept as a local alias so the fix flow reads cleanly. "[REDACTED" means part
+// of the real command was hidden from the report, so a person has to run it from the full details.
+func runnable(c string) bool { return check.Runnable(c) }
 
 // Fix walks through problems one by one. It shows each command and runs it only after an explicit yes;
 // commands that need your input (a file name, a user) are shown for you to run. After each problem it
@@ -418,18 +415,36 @@ func (u UI) Fix(only string) {
 		if f.Fix.Warning != "" {
 			fmt.Fprintf(u.Out, "\n     %s %s\n", u.St.Yellow("⚠"), f.Fix.Warning)
 		}
-		switch strings.ToLower(u.ask("\n     Fix this now? (y = yes, s = skip, q = stop)", "s")) {
-		case "q":
-			return
-		case "y", "yes":
-		default:
-			continue
-		}
 		skipped := 0
-		// A risky fix is a sequence: show every step, then one deliberate "yes" runs them all (or go step by
-		// step). Typing "yes" three times teaches people to type it without reading.
+		notes := 0 // guidance follow-ups argza printed but cannot run or verify (chown, rotate keys, ...)
+		// The promise is "argza shows you every command first and runs only after your yes", so always show
+		// the exact command(s) BEFORE asking, then ask ONCE. (Older builds asked twice — "Fix this now?"
+		// then "Run it?" — so one "y" ran only the first prompt and left the fix skipped; now a single
+		// deliberate yes runs it.)
 		all := false
-		if steps := runnableSteps(f.Fix.Commands); f.Fix.Warning != "" && len(steps) > 1 {
+		steps := runnableSteps(f.Fix.Commands)
+		switch {
+		case len(steps) <= 1:
+			// One command (or none argza can run itself): show it, then a single yes.
+			if len(steps) == 1 {
+				show, note := splitNote(steps[0])
+				if note != "" {
+					fmt.Fprintf(u.Out, "\n     %s\n", u.St.Dim(note))
+				}
+				fmt.Fprintf(u.Out, "\n     %s %s\n", u.St.Dim("argza will run:"), u.St.Cyan(show))
+			}
+			switch strings.ToLower(u.ask("     Run it? (y = yes, s = skip, q = stop)", "s")) {
+			case "q":
+				return
+			case "y", "yes":
+				all = true
+			default:
+				fmt.Fprintf(u.Out, "     %s\n", u.St.Dim("skipped: nothing was changed"))
+				continue
+			}
+		default:
+			// Several commands: list them all first, then one deliberate choice. Typing "yes" three times
+			// teaches people to type it without reading, so it is one list and one answer.
 			fmt.Fprintf(u.Out, "\n     %s\n", u.St.Dim(fmt.Sprintf("This fix has %d steps:", len(steps))))
 			for n, c := range steps {
 				show, note := splitNote(c)
@@ -439,10 +454,13 @@ func (u UI) Fix(only string) {
 				}
 				fmt.Fprintln(u.Out)
 			}
-			switch strings.ToLower(u.ask("\n     Type yes to run all of them, step to go one by one, n to skip", "n")) {
+			switch strings.ToLower(u.ask("\n     Run them? (yes = run all, step = one by one, n = skip, q = stop)", "n")) {
+			case "q":
+				return
 			case "yes":
 				all = true
 			case "step", "s":
+				// all stays false: confirm each step in the loop below
 			default:
 				fmt.Fprintf(u.Out, "     %s\n", u.St.Dim("skipped: nothing was changed"))
 				continue
@@ -453,6 +471,7 @@ func (u UI) Fix(only string) {
 				// A "# ..." line is guidance (e.g. "also rotate the keys"), not a step argza was going to
 				// run, so show it as a note and don't count it as a skipped step that leaves the fix partial.
 				if strings.HasPrefix(strings.TrimSpace(c), "#") {
+					notes++
 					fmt.Fprintf(u.Out, "     %s %s\n", u.St.Dim("note:"), u.St.Dim(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(c), "#"))))
 					continue
 				}
@@ -469,7 +488,11 @@ func (u UI) Fix(only string) {
 					continue
 				}
 			} else if all {
-				fmt.Fprintf(u.Out, "     %s %s\n", u.St.Dim("run:"), u.St.Cyan(show))
+				// Multi-step "run all": echo each command as it runs (progress). A single-step fix was
+				// already shown in the prompt above, so don't print it twice.
+				if len(steps) > 1 {
+					fmt.Fprintf(u.Out, "     %s %s\n", u.St.Dim("run:"), u.St.Cyan(show))
+				}
 			} else {
 				if note != "" {
 					fmt.Fprintf(u.Out, "\n     %s\n", u.St.Dim(note))
@@ -520,8 +543,14 @@ func (u UI) Fix(only string) {
 			fmt.Fprintf(u.Out, "     %s\n", u.St.Yellow("! still open — see: argza explain "+f.ID))
 		case skipped > 0:
 			fmt.Fprintf(u.Out, "     %s\n", u.St.Yellow(fmt.Sprintf("◐ partly done: the check passes now, but %d step(s) were skipped, so the change may not be active yet (e.g. a service still needs a reload)", skipped)))
+		case notes > 0:
+			// The check passes, but argza printed follow-ups it can't run or re-check (chown the file,
+			// rotate the keys). Saying a bare "fixed" here is the dishonesty first-time users punish, so
+			// name exactly what was and wasn't verified.
+			fmt.Fprintf(u.Out, "     %s %s\n", u.St.Green("✔ this check passes now."),
+				u.St.Yellow(fmt.Sprintf("%d note(s) above are follow-ups argza can't do or verify — do those too.", notes)))
 		default:
-			fmt.Fprintf(u.Out, "     %s\n", u.St.Green("✔ fixed"))
+			fmt.Fprintf(u.Out, "     %s\n", u.St.Green("✔ fixed — re-checked, it passes now."))
 		}
 	}
 	fmt.Fprintln(u.Out)

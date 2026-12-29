@@ -263,7 +263,11 @@ func runNetDocker(h *host.Host) []check.Finding {
 			}
 			f := netDocker.Base(check.Fail, sev)
 			f.Subject = strconv.Itoa(l.port)
-			f.Summary = fmt.Sprintf("the Docker API listens on %s:%d", l.ip, l.port)
+			where := l.ip.String()
+			if l.ip.IsUnspecified() { // 0.0.0.0 or :: — reads as ":::2375", which people take for a typo
+				where = "all network interfaces"
+			}
+			f.Summary = fmt.Sprintf("the Docker API is reachable over the network: port %d, bound to %s", l.port, where)
 			f.Evidence = map[string]string{"port": strconv.Itoa(l.port), "bind": l.ip.String()}
 			f.Why = "Anyone who reaches the Docker API can start a container that mounts / and owns the whole host. " +
 				"Attackers mass-scan for port 2375."

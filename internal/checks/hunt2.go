@@ -56,14 +56,16 @@ func runSysShell(h *host.Host) []check.Finding {
 		f := usrSysShell.Base(check.Warn, check.High)
 		f.Confidence = "medium"
 		f.Subject = a.Name
-		f.Summary = fmt.Sprintf("system account %s has the login shell %q", a.Name, a.Shell)
+		f.Summary = fmt.Sprintf("the service account %s can log in — its login shell is %q", a.Name, a.Shell)
 		if disguised {
 			f.Status, f.Severity, f.Confidence = check.Fail, check.Critical, "high"
-			f.Summary = fmt.Sprintf("account %s has a shell with hidden spaces (%q): it looks like nologin but lets you log in", a.Name, a.Shell)
+			f.Summary = fmt.Sprintf("the service account %s has a trailing space in its shell (%q): it looks disabled (\"nologin\") but still lets someone log in", a.Name, a.Shell)
 		}
 		f.UntrustedHostText = []string{a.Name, a.Shell}
-		f.Why = "Service accounts like news, games or www-data never need a shell. Attackers give one a shell (or a " +
-			"look-alike such as \"nologin \" with a trailing space) so they have a way back in that nobody checks."
+		f.Why = "Service accounts are background users that run a program, not people — www-data (the user a web " +
+			"server runs as), news, games and the like. They should not be able to log in at all (their shell is " +
+			"normally \"nologin\"). Attackers hand one a working login shell — sometimes disguised, like \"nologin \" " +
+			"with a trailing space — as a quiet way back in that nobody checks."
 		f.Fix = &check.Fix{Commands: []string{
 			"getent passwd " + q(a.Name) + "; sudo ls -la ~" + a.Name + "/.ssh 2>/dev/null   # its shell and any keys",
 			"sudo usermod -s /usr/sbin/nologin " + q(a.Name) + "   # only if nobody on your team set this on purpose",
