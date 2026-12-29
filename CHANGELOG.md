@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.11
+
+- **Clearer scan verdict.** The summary line now spells out how urgent "urgent" is —
+  e.g. `11 to fix · 6 urgent (3 critical, 3 high)` — and a short legend under the list explains
+  the `✔` / `!` / `✗` marks and the A–F grade.
+- **README: how it's different.** A short paragraph places argza against the tools people already know
+  (Lynis, Datadog, fail2ban, Wazuh), so a first-time reader knows what it is — and is not — in one read.
+
 ## 0.1.10
 
 - **Complete, copy-safe fix commands.** The UID-0 finding (USR-0001) now lists accounts with

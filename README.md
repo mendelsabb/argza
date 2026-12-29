@@ -11,6 +11,13 @@ $ argza scan
    Fix: ...
 ```
 
+**How it's different.** argza is not a dashboard, a SIEM, or a blocker. Unlike Lynis (a one-off hardening
+audit you read and act on yourself), it keeps watching and hands you the exact fix. Unlike Datadog, Zabbix
+or Netdata (metrics and graphs you have to watch), it stays quiet and alerts you once, with the command to
+fix it — no dashboard to babysit. Unlike fail2ban (which bans IPs), it never blocks anything: it tells you,
+and changes config only after you say yes. Unlike Wazuh or OSSEC (a server, agents and rulesets to run),
+it's a single static binary with no server and no account. It complements any of them — run it alongside.
+
 ## Install
 ```
 curl -fsSL https://argza.com/install | sh

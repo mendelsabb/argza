@@ -135,15 +135,18 @@ func (r Report) Pretty(w io.Writer, st Style, all bool) {
 	// one entry per check: findings split per item (files, ports, accounts) are shown together
 	var probs []check.Finding
 	items := map[string][]string{}
-	urgent := 0
+	urgent, crit, high := 0, 0, 0
 	for _, f := range r.Findings {
 		if !problem(f) {
 			continue
 		}
 		if _, dup := items[f.ID]; !dup {
 			probs = append(probs, f)
-			if f.Severity.Rank() >= check.High.Rank() {
-				urgent++
+			switch f.Severity {
+			case check.Critical:
+				crit, urgent = crit+1, urgent+1
+			case check.High:
+				high, urgent = high+1, urgent+1
 			}
 		}
 		items[f.ID] = append(items[f.ID], f.Summary)
@@ -157,7 +160,14 @@ func (r Report) Pretty(w io.Writer, st Style, all bool) {
 	case len(probs) > 0 && urgent == 0:
 		verdict = fmt.Sprintf("%d %s to fix · nothing urgent", len(probs), plural(len(probs), "thing", "things"))
 	case urgent > 0:
-		verdict = fmt.Sprintf("%d to fix · %d urgent", len(probs), urgent)
+		sev := []string{}
+		if crit > 0 {
+			sev = append(sev, fmt.Sprintf("%d critical", crit))
+		}
+		if high > 0 {
+			sev = append(sev, fmt.Sprintf("%d high", high))
+		}
+		verdict = fmt.Sprintf("%d to fix · %d urgent (%s)", len(probs), urgent, strings.Join(sev, ", "))
 	}
 	fmt.Fprintf(w, "  Server health  %s  %s   %s\n\n", st.Bold(gradeCol(" "+grade+" ")), gradeCol(bar), verdict)
 
@@ -193,6 +203,9 @@ func (r Report) Pretty(w io.Writer, st Style, all bool) {
 			end = len(cells)
 		}
 		fmt.Fprintf(w, "  %s\n", strings.Join(cells[i:end], " "))
+	}
+	if len(cells) > 0 {
+		fmt.Fprintf(w, "\n  %s\n", st.Dim("✔ clear   ! worth a look   ✗ has a problem   ·   grade A (best) to F (worst)"))
 	}
 
 	if len(probs) == 0 {
