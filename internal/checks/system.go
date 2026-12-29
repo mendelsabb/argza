@@ -135,8 +135,9 @@ func runUID0(h *host.Host) []check.Finding {
 	f.Why = "Every Linux account has a number (its UID); UID 0 is root, the all-powerful administrator. A second " +
 		"account with UID 0 is root under another name. Attackers add one to keep access after a break-in."
 	f.Fix = &check.Fix{Commands: []string{
-		"grep ':0:' /etc/passwd",
-		"# if you didn't create it: treat the server as compromised (rotate secrets, rebuild); otherwise give it a normal UID with usermod -u",
+		"awk -F: '$3==0 {print $1}' /etc/passwd   # every account with UID 0 — should be only 'root'",
+		"# an account you created that should NOT be root: sudo usermod -u 1001 NAME   (NAME from the line above; pick an unused id: getent passwd | cut -d: -f3 | sort -n | tail -1 shows the highest in use), then fix its files: sudo find / -xdev -user NAME -exec chown NAME {} +",
+		"# an account you did NOT create: treat the server as compromised — see 'argza explain USR-0001' for the steps",
 	}}
 	return check.Split(f, extra, func(u string) string { return "account " + u + " has UID 0 (root)" })
 }

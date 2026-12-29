@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.10
+
+- **Complete, copy-safe fix commands.** The UID-0 finding (USR-0001) now lists accounts with
+  `awk -F: '$3==0 {print $1}' /etc/passwd` (the old `grep ':0:'` also matched GID 0 and other fields),
+  and gives a real `usermod -u` command with how to pick an unused id and fix file ownership, instead of
+  a bare `usermod -u`. The world-readable-secret finding (SEC-0001) replaces the `<app-user>` placeholder
+  with how to find the account the app runs as (its service `User=`, or who owns the app's other files).
+
 ## 0.1.9
 
 A pass on trust and clarity of the fix flow and scan output:
